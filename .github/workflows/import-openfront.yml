@@ -1,0 +1,58 @@
+name: Import OpenFront base (review branch)
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/import-openfront.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout MAGNVS
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - name: Download open-source OpenFront source
+        run: |
+          git clone --depth 1 --filter=blob:none --no-checkout https://github.com/openfrontio/OpenFrontIO.git /tmp/openfront-upstream
+          git -C /tmp/openfront-upstream sparse-checkout set --cone src packages resources scripts tests docs map-generator
+          git -C /tmp/openfront-upstream checkout main
+      - name: Import source without restricted assets
+        run: |
+          rsync -a --exclude='.git' --exclude='proprietary' --exclude='records' --exclude='.github' --exclude='resources/sounds' /tmp/openfront-upstream/ ./
+          test -f DESIGN.md
+          test -f LICENSE
+          test -f LICENSE-ASSETS
+          test -f package.json
+          test ! -d proprietary
+          cat > MAGNVS-UPSTREAM.md <<'EOF'
+          # MAGNVS upstream attribution
+          MAGNVS is being developed from [OpenFrontIO](https://github.com/openfrontio/OpenFrontIO) (copyright OpenFront and contributors; software under AGPL-3.0).
+          This snapshot imports source code and resources available under the upstream repository's public licenses. The `proprietary/` directory, restricted external assets, and sound assets are excluded.
+          Preserve visible upstream copyright notices and offer source code to users as required by the AGPL.
+          Resources in `resources/` have CC BY-SA 4.0 obligations; attribution: OpenFront / OpenFront Inc.
+          See `LICENSE`, `LICENSE-ASSETS`, `LICENSING.md`, and `CREDITS.md` before using or changing assets.
+          The baseline has not yet been adapted to be a standalone, single-player Cloudflare Pages game.
+          EOF
+      - name: Commit imported code to review branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c import/openfront-baseline
+          git add -A
+          git commit -m "Import OpenFront licensed base, preserve MAGNVS design and notices"
+          git push origin import/openfront-baseline
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24.15.0"
+      - name: Install npm 12
+        run: npm install --global --ignore-scripts npm@12.1.0
+      - name: Install locked dependencies
+        run: npm run inst
+      - name: Verify TypeScript and build
+        run: npm run build-dev
