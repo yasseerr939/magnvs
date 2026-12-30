@@ -1,5 +1,5 @@
 import {MAPS} from './maps.js';
-import {geometry,bounded,anchorZoom,focus,pinchCamera,dragCamera,crossedThreshold,wheelFactor,MIN_ZOOM,MAX_ZOOM} from './camera.js';
+import {geometry,bounded,anchorZoom,focus,pinchCamera,dragCamera,crossedThreshold,wheelFactor,MIN_ZOOM,MAX_ZOOM} from './camera.js?v=0.3.1';
 import {citiesGeography} from './geography.js';
 import {VERSION,ERAS,BUILDINGS,defaultOptions,createGame,begin,scan,tick,issueOrder,stopOrder,available,committed,build,quoteBuilding,improve,rename,coast,relation,treaty,diplomacy,converse,market,serialize,deserialize,clamp,event} from './engine.js';
 const wholeFmt=new Intl.NumberFormat('es-ES',{maximumFractionDigits:0}),shortFmt=new Intl.NumberFormat('es-ES',{notation:'compact',maximumFractionDigits:1});
