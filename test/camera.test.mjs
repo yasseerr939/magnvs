@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {geometry,anchorZoom,focus,bounded} from '../dist/camera.js';
+const w=1200,h=800,mw=700,mh=350,px=740,py=360,c={zoom:2,panX:40,panY:-30};
+const old=geometry(w,h,mw,mh,c.zoom,c.panX,c.panY),z=anchorZoom(w,h,mw,mh,c,3.8,px,py),after=geometry(w,h,mw,mh,z.zoom,z.panX,z.panY);
+assert(Math.abs((px-old.x)/old.scale-(px-after.x)/after.scale)<1e-8);
+assert(Math.abs((py-old.y)/old.scale-(py-after.y)/after.scale)<1e-8);
+const c2=focus(w,h,mw,mh,4,311,182),v=geometry(w,h,mw,mh,c2.zoom,c2.panX,c2.panY);
+assert(Math.abs(v.x+311*v.scale-w/2)<1e-8);
+assert(Math.abs(v.y+182*v.scale-h/2)<1e-8);
+const b=bounded(w,h,mw,mh,1,1e9,-1e9);assert(b.panX<1e6&&b.panY>-1e6);
+console.log('PASS: cursor-anchored zoom, centering and pan bounds.');
