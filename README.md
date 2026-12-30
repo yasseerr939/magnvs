@@ -20,3 +20,13 @@ Prototype: balance, economic detail and bots need extended human playtesting. No
 - Up to four parallel player expansion orders; a repeat click near an order allocates additional reserve. Cancel individually or together. Reserve accounting prevents double allocation.
 - Faster pixel expansion, improved atlas coloration and colored borders, dynamic map labels, persistent quick-build shortcuts.
 - Prior version 2 game saves are migrated on load; test camera geometry with node test/camera.test.mjs.
+
+## Alpha 0.3 — map interaction and interface
+- One compact national header, three main management statistics, expandable ranking and orders, optional minimap, and no management overlays before founding a capital.
+- Faster setup: map, nation, color, opponents and difficulty; all previous rules are under an optional advanced section.
+- Absolute drag anchors, immediate cursor-centered wheel zoom, stable pinch anchors, and distinct drag/click thresholds; no action from middle-button navigation.
+- Click own unoccupied land or right click / long-press for a contextual build menu. Click a building to inspect it. Click other territory to expand, or open diplomatic actions with right click / long-press.
+- Show currently unlocked buildings in the build menu. Economy, government and technology are available in the management tabs. Construction placement returns to expansion mode.
+- Array-based engine, geography, all existing rules, and v2 saves preserved. No new economic balance changes in this iteration.
+- Cloudflare Pages: branch `main`, no build command, output directory `dist`.
+- Tests: `node test/camera.test.mjs`, `node test/engine.test.mjs`.
