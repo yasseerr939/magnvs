@@ -135,10 +135,10 @@ export function createGame(options={}){
   for(let n=0;n<100;n++){let p=land[Math.floor(r()*land.length)];if(owner[p]!==-1)continue;let d=starts.length?Math.min(...starts.map(q=>distance(g,p,q))):r()*100000;if(d>score&&neighbors(g,p).filter(q=>owner[q]>=-1).length>=3){score=d;best=p}}
   if(best<0)best=land.find(p=>owner[p]===-1);if(best===undefined)break;starts.push(best);found(g,i,best);
  }
- scan(g);g.nations[0].area=0;return g;
+ scan(g);if(scale===3)for(const n of g.nations.slice(1))n.force=n.stats.cap*.8;g.nations[0].area=0;return g;
 }
 function addBuilding(g,n,type,pos,name){const b={id:g.nextBuilding++,type,pos,owner:n,level:1,name:name||BUILDINGS[type]?.name||'Capital',capital:type==='capital',age:g.time};g.buildings.push(b);addSpatial(g,b);return b}
-function found(g,id,pos){const n=g.nations[id];if(!isLand(g,pos)||g.owner[pos]!==-1)return false;const [px,py]=xy(g,pos),radius=g.o.scale===3?8:6;
+function found(g,id,pos){const n=g.nations[id];if(!isLand(g,pos)||g.owner[pos]!==-1)return false;const [px,py]=xy(g,pos),radius=g.o.scale===3?11:6;
  // Flood from the capital rather than claiming disconnected islands.
  const stack=[pos],seen=new Set([pos]);while(stack.length){let i=stack.pop();if(g.owner[i]!==-1||distance(g,pos,i)>radius*radius)continue;changeOwner(g,i,id);for(let j of neighbors(g,i))if(!seen.has(j)&&g.owner[j]===-1){seen.add(j);stack.push(j)}}
  n.capital=pos;if(id)namePolity(g,n,pos);else n.origin=regionalName(g,pos);addBuilding(g,id,'capital',pos,settlementName(g,pos,'capital'));n.force=6500;n.reign=g.time;remember(n,g.time,'Fundación en '+n.origin);return true;
@@ -173,7 +173,7 @@ export function scan(g){
   n.austerity=!!(a&&normalCost>income&&(n.treasury<250||(n.austerity&&n.treasury<700)));
   const cost=n.austerity?Math.min(normalCost,income*.82):normalCost;
   const foodStress=clamp(1-foodRatio,0,1)*clamp(1-n.resources.food/Math.max(1,foodNeed*8),0,1);
-  const reserveRate=(85+Math.sqrt(a)*12)*clamp(n.stability/80,.32,1.2)/(1+clamp(pressure-1,0,4)*.36)*(1-foodStress*.55)*(n.austerity?.68:1);
+  const reserveRate=(85+Math.sqrt(a)*12)*(g.o.scale===3?1+.55/(1+a/4500):1)*clamp(n.stability/80,.32,1.2)/(1+clamp(pressure-1,0,4)*.36)*(1-foodStress*.55)*(n.austerity?.68:1);
   n.pop=pop;n.debt=g.loans.filter(l=>l.to===n.id).reduce((s,l)=>s+l.left,0);n.stats={pop,cap,govCap,load,pressure,foodNeed,foodProduction,foodRatio,taxes,trade,income,cost,normalCost,programCost,net:income-cost,reserveRate,city:city+capital,links,school,hospital,fort,ports,tradeCapacity:n.tradeCapacity,partnerVolume:n.partnerVolume,cityRoles:{...n.cityRoles},score:a+city*100+markets*35+n.era*100+n.stability*3,wood:a*.008+roads*.7,ore:a*.003+(c.mine||0)*8,energy:energyMade-energyNeed,energyNeed,energyMade,energyRatio,energyStress};
   if(n.oldArea&&a>n.oldArea)n.integration=clamp((n.integration*n.oldArea+(a-n.oldArea)*35)/a,0,100);n.oldArea=a;if(g.started&&a)updateRecords(g,n);
  }
@@ -220,22 +220,23 @@ function trimAllocations(n){
  const total=committed(n),max=Math.max(0,n.force-protectedReserve(n));if(total>max&&total>0)for(const o of n.orders)o.budget*=max/total;
 }
 // Read-only quote shares the same validity checks as issuing an order.
-export function quoteOrder(g,id,pos,share=.4,detail=true){
+export function quoteOrder(g,id,pos,share=.4,detail=true,settings={}){
  const n=g.nations[id];if(!g.started||g.finished||!n?.alive||!isLand(g,pos))return {ok:false,why:'Selecciona terreno.'};
  const target=g.owner[pos];if(target===id)return {ok:false,why:'Es tu territorio.'};if(target>=0&&treaty(g,id,target)?.peace)return {ok:false,why:'Hay un pacto de no disputa.'};
- const budget=allocation(n,share);
- if(budget<24)return {ok:false,why:'Reserva insuficiente. Se recupera a '+Math.round(n.stats.reserveRate||0)+'/s.'};
+ const component=g.landmass[pos],redirect=id===0&&target===-1&&settings.sustain&&settings.redirect!==false?n.orders.find(o=>o.kind!=='voyage'&&o.sustain&&o.target===-1&&o.component===component):null,budget=redirect?0:allocation(n,share);
+ if(!redirect&&budget<24)return {ok:false,why:'Reserva insuficiente. Se recupera a '+Math.round(n.stats.reserveRate||0)+'/s.'};
  if(target>=0&&n.treasury<20)return {ok:false,why:'Tesoro insuficiente para disputar territorio. El avance neutral sigue disponible.'};
- const component=g.landmass[pos],existing=n.orders.find(o=>o.kind!=='voyage'&&o.target===target&&o.component===component&&distance(g,o.pos,pos)<Math.pow(g.o.scale===3?32:15,2));
+ const existing=redirect||n.orders.find(o=>o.kind!=='voyage'&&o.target===target&&o.component===component&&distance(g,o.pos,pos)<Math.pow(g.o.scale===3?32:15,2));
  if(!existing&&n.orders.length>=(id===0?4:2))return {ok:false,why:'Límite de órdenes simultáneas. Cancela una o deja que termine.'};
  const queue=detail?frontier(g,n,target,pos):null;
  if(detail&&!queue.length)return {ok:false,why:'Sin frontera terrestre aquí. Usa Navegar para conectar una costa o isla.',sea:true};
- return {ok:true,target,budget,component,existing,queue,estimate:target===-1?Math.floor(budget/8):null};
+ return {ok:true,target,budget,component,existing,redirect:!!redirect,queue,estimate:target===-1?Math.floor(budget/8):null};
 }
 export function issueOrder(g,id,pos,share=.4,settings={}){
  const n=g.nations[id];if(n?.orders)trimAllocations(n);
- const q=quoteOrder(g,id,pos,share);if(!q.ok)return q;
+ const q=quoteOrder(g,id,pos,share,true,settings);if(!q.ok)return q;
  const {target,budget,component,existing,queue}=q;
+ if(q.redirect){existing.pos=pos;existing.share=share;existing.start=g.time;seedWave(g,n,existing,queue);return {ok:true,redirected:true,order:existing}}
  if(existing){existing.budget+=budget;existing.original+=budget;existing.pos=pos;existing.start=g.time;if(id===0&&target===-1&&settings.sustain!==undefined){existing.sustain=!!settings.sustain;existing.share=share}seedWave(g,n,existing,queue);return {ok:true,reinforced:true,order:existing}}
  const o={id:g.nextOrder++,kind:'land',target,pos,budget,original:budget,recent:[],captured:0,progress:.9,start:g.time,sustain:id===0&&target===-1&&!!settings.sustain,share};
  seedWave(g,n,o,queue);n.orders.push(o);if(target>=0)disputeRelation(g,id,target);
@@ -288,20 +289,24 @@ function pulse(g,n,o,dt,weight){
  // The optional continuous setting only extends peaceful neutral claims.
  // No automatic disputes or new landmass connections; pause at administrative overload.
  if(o.sustain&&o.target===-1){
-  if(g.o.scale===3&&n.stats.pressure>1.45)return endOrder(g,n,o,'Avance continuo detenido · mejora la administración');
-  if(o.budget<64){const refill=allocation(n,o.share??.4);if(refill>=24){o.budget+=refill;o.original+=refill;o.waiting=false}else{o.waiting=true;return true}}
+  if(g.o.scale===3&&(n.stats.pressure>1.45||(o.waitReason==='administration'&&n.stats.pressure>1.25))){
+   o.budget=0;o.waiting=true;o.waitReason='administration';o.progress=0;return true;
+  }
+  o.waitReason=null;o.waiting=false;
+  // Renew only this front's allocation, leaving the rest available for other orders.
+  if(o.budget<Math.max(64,n.force*(o.share??.4)*.3)){const refill=allocation(n,o.share??.4);if(refill>=24){o.budget+=refill;o.original+=refill}else if(o.budget<8){o.waiting=true;o.waitReason='reserve';return true}}
  }
  if(!o.wave||o.anchor===undefined||!o.queue.length){seedWave(g,n,o,frontier(g,n,o.target,o.pos));if(!o.queue.length)return endOrder(g,n,o,'Frontera completada')}
  let rate=(g.o.scale===3?102:72)+Math.sqrt(n.area)*2;rate*=clamp(n.stability/75,.45,1.12)/(1+clamp(n.stats.pressure-1,0,4)*.32);
- if(o.target>=0)rate*=.55;rate*=g.o.duration==='Rápida'?1.25:g.o.duration==='Extendida'?.78:1;
- o.progress+=dt*clamp(rate,22,g.o.scale===3?210:165)*weight;let steps=Math.floor(o.progress);o.progress-=steps;
+ if(o.target>=0)rate*=.55;else if(g.o.scale===3)rate*=1+.45/(1+n.area/4500);rate*=g.o.duration==='Rápida'?1.25:g.o.duration==='Extendida'?.78:1;
+ o.progress+=dt*clamp(rate,22,g.o.scale===3?265:165)*weight;let steps=Math.floor(o.progress);o.progress-=steps;
  let made=0,attempt=0,head=0;
  if(steps>0&&(g.time-(o.sortedAt??-Infinity)>=.09)){sortQueue(g,n,o);o.sortedAt=g.time}
  while(steps>0&&head<o.queue.length&&attempt++<steps*6+150){
   const p=o.queue[head++],other=g.owner[p],depth=o.wave.get(p)??0;o.seen.delete(p);o.wave.delete(p);
   if(g.landmass[p]!==o.component||!canTake(g,n.id,o.target,other)||!adjacent(g,n.id,p))continue;
   const defender=other>=0?g.nations[other]:null,cost=other<0?8:clamp(21+(defender.force/Math.max(1,defender.area))*1.55+defender.stats.fort*.85,21,85),cash=other<0?0:1.55;
-  if(o.budget<cost||n.force<cost){if(o.sustain&&o.target===-1){o.queue.splice(0,head-1);o.seen.add(p);o.wave.set(p,depth);o.waiting=true;return true}return endOrder(g,n,o,'Asignación completada')}
+  if(o.budget<cost||n.force<cost){if(o.sustain&&o.target===-1){o.queue.splice(0,head-1);o.seen.add(p);o.wave.set(p,depth);o.waiting=true;o.waitReason='reserve';return true}return endOrder(g,n,o,'Asignación completada')}
   if(n.treasury<cash)return endOrder(g,n,o,'Tesoro insuficiente en la disputa');
   claim(g,n,o,p,cost,cash);made++;steps--;
   for(const j of neighbors(g,p))if(canTake(g,n.id,o.target,g.owner[j])&&!o.seen.has(j)){o.seen.add(j);o.queue.push(j);o.wave.set(j,depth+1)}

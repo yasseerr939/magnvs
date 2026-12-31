@@ -70,3 +70,11 @@ Prototype: balance, economic detail and bots need extended human playtesting. No
 - Atlas colors, stylized terrain shading and coastal shallows derived from the land mask, neutral place labels, contrast, controls, typography and compact dock refined; includes touch-accessible minimap, economic ranking, city roles and era in the national header. No new permanent management overlay.
 - Cities/capitals can specialize in commerce, agriculture, administration or science. Effects scale with upgrades, cost gold and upkeep, and are limited to one role per town with a 45-second reassignment cooldown. AI uses the same rules. Bilateral trade volume now depends on each partner's actual commerce capacity. Loan repayment details and the prior-game recovery slot are visible.
 - Previous saves retain their cities as general-purpose unless specialized. A prior save is backed up when founding a replacement campaign. `node test/alpha08.test.mjs` validates exact quote and order accounting, city role cost and upgrades, role save roundtrip and bilateral trade.
+
+## Alpha 0.9 — continuous frontier and atlas identity
+
+- New campaigns start with continuous neutral expansion enabled. Click an unclaimed region on the same connected landmass to redirect its existing sustained frontier without spending another allocation. Disable Continuo (V) for independent, finite orders.
+- Sustained neutral expansion pauses under administrative overload and releases committed reserves; it automatically resumes once pressure recovers. The on-map status explains the cause and opens direct Government construction. It never automatically initiates a dispute or voyage.
+- Enlarged maps use a wider founding footprint and quicker early reserve recovery and neutral expansion for both sides, with the early bonus diminishing as territory grows. The previous save format remains unchanged.
+- Redesigned homepage, interactive geographic atlas and documentation use Cormorant Garamond (SIL OFL, license in dist/assets), paper, ink and red clay; the game keeps its practical map-first layout.
+- Regression: `node test/alpha09.test.mjs` checks redirect, reserve conservation, pause, persistence and construction-triggered resumption.

@@ -45,3 +45,14 @@ body{background:#2d4d60}.hud{gap:7px;top:10px;left:10px;right:10px}
 .map-legend[hidden]{display:none}.map-legend b{font-size:.8rem;margin-bottom:3px}.map-legend span{display:flex;align-items:center;gap:7px}.map-legend i{width:9px;height:9px;background:#6f9f80;border:1px solid #aebdad}.map-legend span:nth-child(3) i{background:#c4ab67}.map-legend span:nth-child(4) i{background:#b66a5c}
 @media(max-width:760px){.map-legend{top:147px;left:5px;font-size:.69rem}}
 .drawer .city-role-list button:not(:disabled):hover{background:#304d44;border-color:#e8bc83}
+
+/* Ink and parchment: shared art direction with the atlas homepage. */
+:root{--surface:#18252f;--panel-strong:#202f3b;--panel-soft:#263947;--copper:#d9b685;--ivory:#f6eee0;--faint:#b7c3c9;--linework:#52616a}
+.hud .realm,.hud-stats,.time-controls,.bottom,.drawer,.buildbar,.ranking,.order-card,.map-controls,.mini-shell,.map-context,#setup,#pause-menu,#help-dialog{background:#182833f5;border-color:#64717a;color:#f6eee0;box-shadow:0 2px 8px #13242e42}
+.game-brand strong,.setup-brand h1{font-family:MagnvsAtlas,Georgia,serif;font-weight:700;letter-spacing:.035em}
+.dock,.sustain,.map-controls button,.build-item{background:#233440;border-color:#53656e;color:#f1eee4}
+.dock.active,.dock[aria-pressed=true],.build-item.selected{background:#394952;border-color:#d6b98b;color:#f9e4bf}
+.sustain[aria-pressed=true]{background:#263e44;border-color:#89c6af;color:#c5ead9}
+.order-note{background:#1d303c;border-color:#9eaaac;color:#f2ecdf;font-size:.82rem}
+.order-note.actionable:not(.incoming){border-color:#d9b685;color:#f9dfac}
+@media(max-width:760px){.order-note{font-size:.7rem}}
