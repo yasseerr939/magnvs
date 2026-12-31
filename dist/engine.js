@@ -31,11 +31,43 @@ export function coast(g,i){return g.owner[i]>=-1&&neighbors(g,i).some(j=>g.owner
 export function isLand(g,i){return i>=0&&i<g.owner.length&&g.owner[i]>=-1}
 export function event(g,msg,kind='info'){g.events.unshift({time:g.time,msg,kind});if(g.events.length>80)g.events.pop()}
 function state(id,o,r){return {id,name:id?NAME[(id-1)%NAME.length]+(id>NAME.length?' '+Math.ceil(id/NAME.length):''):o.name,color:id?PALETTE[(id-1)%PALETTE.length]:o.color,title:id?['Rey','Emir','Presidente','Soberano','Sultán'][id%5]:o.title,ruler:id?RULERS[id%RULERS.length]:o.ruler,reign:0,history:[],era:o.era,tech:0,treasury:3400,force:9000,pop:0,demography:1,crisisUntil:0,stability:82,integration:100,tax:22,investment:25,autonomy:25,research:20,resources:{food:440,wood:300,ore:240,energy:160},debt:0,area:0,oldArea:0,cx:0,cy:0,capital:-1,alive:true,front:[],orders:[],next:1+r()*3,nextBuild:8+r()*10,nextDip:12+r()*20,personality:['Pragmático','Mercantil','Federal','Expansionista','Industrial'][id%5],counts:{},stats:{},auto:false}}
+// A denser grid gives each campaign much more playable space. Original games
+// retain their exact dimensions; geography derives from the existing public-domain raster.
+const grids=new Map();
+function makeGrid(map,scale){
+ const key=map+':'+scale;if(grids.has(key))return grids.get(key);const m=MAPS[map],old=new Uint8Array(m.w*m.h);
+ for(let i=0;i<m.runs.length;i+=2)old.fill(1,m.runs[i],m.runs[i]+m.runs[i+1]);
+ const w=m.w*scale,h=m.h*scale,mask=new Uint8Array(w*h),coords=[];
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  if(scale===1){if(old[y*w+x]){mask[y*w+x]=1;coords.push(y*w+x)}continue}
+  // Resample coast contours at three times the cell resolution. Retain the
+  // centre of each original island cell so tiny islands don't disappear.
+  const fx=x/scale+(1/scale-1)/2,fy=y/scale+(1/scale-1)/2,ix=Math.floor(fx),iy=Math.floor(fy),u=fx-ix,v=fy-iy;
+  const get=(a,b)=>a<0||b<0||a>=m.w||b>=m.h?0:old[b*m.w+a];
+  const value=get(ix,iy)*(1-u)*(1-v)+get(ix+1,iy)*u*(1-v)+get(ix,iy+1)*(1-u)*v+get(ix+1,iy+1)*u*v;
+  if(value>=.49||(x%scale===Math.floor(scale/2)&&y%scale===Math.floor(scale/2)&&old[Math.floor(y/scale)*m.w+Math.floor(x/scale)])){const i=y*w+x;mask[i]=1;coords.push(i)}
+ }
+ const grid={w,h,land:Int32Array.from(coords)};grids.set(key,grid);return grid;
+}
+function topology(g){
+ const labels=new Int32Array(g.owner.length),queue=new Int32Array(g.land.length),coasts=[];let component=0;
+ for(const start of g.land){if(labels[start])continue;component++;let at=0,end=1;queue[0]=start;labels[start]=component;
+  while(at<end){const i=queue[at++],x=i%g.w;let coastal=false;
+   for(const j of [x?i-1:-1,x<g.w-1?i+1:-1,i>=g.w?i-g.w:-1,i+g.w<g.owner.length?i+g.w:-1]){
+    if(j<0)continue;if(g.owner[j]===-2){coastal=true;continue}if(!labels[j]){labels[j]=component;queue[end++]=j}
+   }
+   if(coastal)coasts.push(i);
+  }
+ }
+ g.landmass=labels;g.coasts=Int32Array.from(coasts);
+}
+function changeOwner(g,p,id){if(g.owner[p]===id)return;g.owner[p]=id;g.versionPaint++;if(g.paintDirty){g.paintDirty.add(p);for(const j of neighbors(g,p))g.paintDirty.add(j)}}
 export function createGame(options={}){
  const o={...defaultOptions,...options};o.bots=clamp(Math.round(Number(o.bots)||40),4,100);o.era=clamp(Math.round(Number(o.era)||0),0,6);o.map=MAPS[o.map]?o.map:'med';o.name=String(o.name||defaultOptions.name).trim().slice(0,30)||'Magnvs';o.ruler=String(o.ruler||'Yusuf').trim().slice(0,25);o.title=String(o.title||'Sultán').slice(0,20);if(!/^#[0-9a-f]{6}$/i.test(o.color))o.color=defaultOptions.color;
- const seed=options.seed??Math.floor(Math.random()*2**31),r=rng(seed),m=MAPS[o.map],w=m.w,h=m.h,owner=new Int16Array(w*h).fill(-2),land=new Int32Array(m.land);let k=0;
- for(let j=0;j<m.runs.length;j+=2){for(let i=m.runs[j],end=i+m.runs[j+1];i<end;i++){owner[i]=-1;land[k++]=i}}
- const g={version:VERSION,seed,o,w,h,land,owner,nations:[],buildings:[],nextBuilding:1,nextOrder:1,relations:{},pacts:[],loans:[],events:[],time:0,lastScan:0,nextCrisis:75,started:false,finished:false,victor:false,versionPaint:0,marketTrail:[],resourcePrice:{food:2,wood:4,ore:6,energy:5}};
+ const seed=options.seed??Math.floor(Math.random()*2**31),r=rng(seed),scale=options.scale===1?1:3,{w,h,land}=makeGrid(o.map,scale),owner=new Int16Array(w*h).fill(-2);
+ for(const i of land)owner[i]=-1;
+ const g={version:VERSION,seed,o:{...o,scale},w,h,land,owner,nations:[],buildings:[],nextBuilding:1,nextOrder:1,relations:{},pacts:[],loans:[],events:[],time:0,lastScan:0,nextCrisis:75,started:false,finished:false,victor:false,versionPaint:0,marketTrail:[],resourcePrice:{food:2,wood:4,ore:6,energy:5}};
+ topology(g);
  for(let i=0;i<=o.bots;i++)g.nations.push(state(i,o,r));
  const starts=[];for(let i=1;i<=o.bots;i++){
   let best=-1,score=-1;
@@ -45,9 +77,9 @@ export function createGame(options={}){
  scan(g);g.nations[0].area=0;return g;
 }
 function addBuilding(g,n,type,pos,name){const b={id:g.nextBuilding++,type,pos,owner:n,level:1,name:name||BUILDINGS[type]?.name||'Capital',capital:type==='capital',age:g.time};g.buildings.push(b);return b}
-function found(g,id,pos){const n=g.nations[id];if(!isLand(g,pos)||g.owner[pos]!==-1)return false;const [px,py]=xy(g,pos),radius=6;
+function found(g,id,pos){const n=g.nations[id];if(!isLand(g,pos)||g.owner[pos]!==-1)return false;const [px,py]=xy(g,pos),radius=g.o.scale===3?8:6;
  // Flood from the capital rather than claiming disconnected islands.
- const stack=[pos],seen=new Set([pos]);while(stack.length){let i=stack.pop();if(g.owner[i]!==-1||distance(g,pos,i)>radius*radius)continue;g.owner[i]=id;for(let j of neighbors(g,i))if(!seen.has(j)&&g.owner[j]===-1){seen.add(j);stack.push(j)}}
+ const stack=[pos],seen=new Set([pos]);while(stack.length){let i=stack.pop();if(g.owner[i]!==-1||distance(g,pos,i)>radius*radius)continue;changeOwner(g,i,id);for(let j of neighbors(g,i))if(!seen.has(j)&&g.owner[j]===-1){seen.add(j);stack.push(j)}}
  n.capital=pos;addBuilding(g,id,'capital',pos,id===0?'Capital':n.name);n.force=6500;n.reign=g.time;return true;
 }
 export function begin(g,pos){if(g.started||!found(g,0,pos))return false;g.started=true;scan(g);g.nations[0].force=g.nations[0].stats.cap*.8;event(g,g.nations[0].name+' ha sido fundado.','good');return true}
@@ -98,19 +130,23 @@ export const available=n=>Math.max(0,n.force-committed(n));
 export const protectedReserve=n=>Math.max(60,Math.min(1800,(n.stats.cap||0)*.045));
 export function allocation(n,share=.4){const free=available(n);return Math.max(0,Math.floor(Math.min(free*clamp(share,.08,.8),free-protectedReserve(n))))}
 function adjacent(g,id,p){return neighbors(g,p).some(j=>g.owner[j]===id)}
-function frontier(g,n,target,pos,limit=220){
- const out=[],seen=new Set();for(const i of n.front){if(g.owner[i]!==n.id)continue;for(const j of neighbors(g,i)){if(!seen.has(j)&&canTake(g,n.id,target,g.owner[j])){seen.add(j);out.push(j)}}}
- // New cells may not yet be included in the periodic global scan.
- for(const o of n.orders||[])for(const i of o.recent||[]){if(g.owner[i]!==n.id)continue;for(const j of neighbors(g,i))if(!seen.has(j)&&canTake(g,n.id,target,g.owner[j])){seen.add(j);out.push(j)}}
- out.sort((a,b)=>distance(g,pos,a)-distance(g,pos,b));
- return out.slice(0,limit);
+function frontier(g,n,target,pos,limit=600){
+ const out=[],seen=new Set(),component=g.landmass[pos];
+ const visit=i=>{if(g.owner[i]!==n.id||g.landmass[i]!==component)return;for(const j of neighbors(g,i)){if(!seen.has(j)&&g.landmass[j]===component&&canTake(g,n.id,target,g.owner[j])){seen.add(j);out.push(j)}}};
+ for(const i of n.front)visit(i);for(const o of n.orders||[])for(const i of o.recent||[])visit(i);
+ out.sort((a,b)=>distance(g,pos,a)-distance(g,pos,b)||a-b);return out.slice(0,limit);
 }
-function aim(g,o,anchor){
- o.anchor=anchor;const [ax,ay]=xy(g,anchor),[tx,ty]=xy(g,o.pos),dx=tx-ax,dy=ty-ay,d=Math.hypot(dx,dy),reach=clamp(Math.sqrt(o.budget/8)*.30,2,18);
- o.cx=ax+dx*Math.min(1,reach/Math.max(1,d));o.cy=ay+dy*Math.min(1,reach/Math.max(1,d));
+// Advance in layers from a broad local frontier, instead of chasing a remote
+// point and producing narrow tendrils. Adjacent cells fill gaps within a layer.
+function seedWave(g,n,o,candidates){
+ if(!candidates.length){o.queue=[];o.seen=new Set();o.wave=new Map();return}
+ const anchor=candidates[0],arc=clamp(Math.sqrt(Math.max(8,o.budget)/8)*1.6,9,65),min=Math.sqrt(distance(g,o.pos,anchor));
+ o.anchor=anchor;o.component=g.landmass[o.pos];o.cx=anchor%g.w;o.cy=Math.floor(anchor/g.w);
+ o.queue=candidates.filter(p=>distance(g,anchor,p)<=arc*arc&&Math.sqrt(distance(g,o.pos,p))<=min+arc*.85);
+ if(!o.queue.length)o.queue=[anchor];o.seen=new Set(o.queue);o.wave=new Map(o.queue.map(p=>[p,0]));
 }
 function priority(g,n,o,p){const x=p%g.w,y=Math.floor(p/g.w);let support=0;if(x&&g.owner[p-1]===n.id)support++;if(x<g.w-1&&g.owner[p+1]===n.id)support++;if(y&&g.owner[p-g.w]===n.id)support++;if(y<g.h-1&&g.owner[p+g.w]===n.id)support++;
- return (x-o.cx)**2+(y-o.cy)**2+distance(g,o.anchor,p)*.50-support*20;
+ return (o.wave.get(p)??0)*14+Math.sqrt(distance(g,o.anchor,p))*.23+Math.sqrt(distance(g,o.pos,p))*.045-support*4.4;
 }
 function sortQueue(g,n,o){const scored=o.queue.map(p=>[p,priority(g,n,o,p)]);scored.sort((a,b)=>a[1]-b[1]||a[0]-b[0]);o.queue=scored.map(a=>a[0])}
 function trimAllocations(n){
@@ -123,40 +159,74 @@ export function issueOrder(g,id,pos,share=.4){
  const free=available(n);let budget=allocation(n,share);
  if(budget<24)return {ok:false,why:'Reserva insuficiente. Se recupera a '+Math.round(n.stats.reserveRate||0)+'/s.'};
  if(target>=0&&n.treasury<20)return {ok:false,why:'Tesoro insuficiente para disputar territorio. El avance neutral sigue disponible.'};
- const existing=n.orders.find(o=>o.target===target&&distance(g,o.pos,pos)<15*15);
- if(existing){existing.budget+=budget;existing.original+=budget;existing.pos=pos;existing.start=g.time;aim(g,existing,existing.queue[0]??existing.anchor??pos);sortQueue(g,n,existing);return {ok:true,reinforced:true,order:existing}}
+ const component=g.landmass[pos],queue=frontier(g,n,target,pos);
+ if(!queue.length)return {ok:false,why:'Sin frontera terrestre aquí. Usa Navegar para conectar una costa o isla.',sea:true};
+ const existing=n.orders.find(o=>o.kind!=='voyage'&&o.target===target&&o.component===component&&distance(g,o.pos,pos)<Math.pow(g.o.scale===3?32:15,2));
+ if(existing){existing.budget+=budget;existing.original+=budget;existing.pos=pos;existing.start=g.time;seedWave(g,n,existing,queue);return {ok:true,reinforced:true,order:existing}}
  if(n.orders.length>=(id===0?4:2))return {ok:false,why:'Cuatro avances simultáneos como máximo. Cancela uno o deja que termine.'};
- let queue=frontier(g,n,target,pos);let sea=false;
- if((!queue.length||distance(g,pos,queue[0])>85*85)&&target===-1&&n.portList?.length&&coast(g,pos)&&free-protectedReserve(n)>=900&&n.treasury>=160){sea=true;queue=[pos]}
- if(!queue.length)return {ok:false,why:'Sin frontera compartida. Los puertos permiten incorporar costas neutrales.'};
- if(sea){n.force-=700;n.treasury-=150;g.owner[pos]=id;n.area++;queue=neighbors(g,pos).filter(j=>g.owner[j]===-1);budget=allocation(n,share);g.versionPaint++;event(g,n.name+' conecta una costa neutral.','info')}
- if(budget<24||!queue.length){if(sea){n.lastOrder={time:g.time,captured:1,why:'Conexión costera realizada'};return {ok:true,coastal:true}}return {ok:false,why:'Reserva restante insuficiente.'}}
- const o={id:g.nextOrder++,target,pos,budget,original:budget,queue,seen:new Set(queue),recent:[],captured:0,progress:.9,start:g.time};
- aim(g,o,queue[0]);sortQueue(g,n,o);n.orders.push(o);if(target>=0)setRel(g,id,target,relation(g,id,target)-10);
+ const o={id:g.nextOrder++,kind:'land',target,pos,budget,original:budget,recent:[],captured:0,progress:.9,start:g.time};
+ seedWave(g,n,o,queue);n.orders.push(o);if(target>=0)setRel(g,id,target,relation(g,id,target)-10);
  return {ok:true,order:o}
+}
+function coastalDestination(g,id,pos){
+ const owner=g.owner[pos],component=g.landmass[pos];let best=-1,min=Infinity;
+ for(const p of g.coasts){if(g.landmass[p]!==component||g.owner[p]!==owner)continue;const d=distance(g,pos,p);if(d<min){best=p;min=d}}
+ return best;
+}
+export function quoteVoyage(g,id,pos,share=.4){
+ const n=g.nations[id];if(!g.started||g.finished||!n?.alive||!isLand(g,pos))return {ok:false,why:'Selecciona una costa o una isla.'};
+ const target=g.owner[pos];if(target===id)return {ok:false,why:'Esa costa ya pertenece a tu Estado.'};
+ if(target>=0&&treaty(g,id,target)?.peace)return {ok:false,why:'Hay un pacto de no disputa.'};
+ const destination=coastalDestination(g,id,pos);if(destination<0)return {ok:false,why:'Ese territorio no tiene costa disponible.'};
+ const ports=g.buildings.filter(b=>b.type==='port'&&g.owner[b.pos]===id);let origin=-1,min=Infinity;
+ for(const b of ports){const d=distance(g,b.pos,destination);if(d<min){min=d;origin=b.pos}}
+ if(n.capital>=0&&g.owner[n.capital]===id){for(const p of g.coasts){if(g.owner[p]!==id||distance(g,p,n.capital)>18*18)continue;const d=distance(g,p,destination);if(d<min){min=d;origin=p}}}
+ if(origin<0)return {ok:false,why:'Construye un Puerto en tu costa o funda una capital costera.'};
+ if(n.orders.length>=(id===0?4:2))return {ok:false,why:'Cancela un avance antes de navegar.'};
+ if(n.orders.some(o=>o.kind==='voyage'&&o.component===g.landmass[destination]&&o.target===target))return {ok:false,why:'Ya hay una expedición hacia ese destino.'};
+ const budget=allocation(n,share),cost=150;
+ if(n.treasury<cost)return {ok:false,why:'Necesitas 150 de oro para navegar.',cost};
+ if(budget<350)return {ok:false,why:'Necesitas asignar 350 de reserva para navegar.',cost};
+ return {ok:true,origin,destination,target,budget,cost,duration:clamp(3+Math.sqrt(min)/Math.max(g.w,g.h)*8,3,10)};
+}
+export function issueVoyage(g,id,pos,share=.4){
+ const q=quoteVoyage(g,id,pos,share);if(!q.ok)return q;const n=g.nations[id];n.treasury-=q.cost;
+ const o={id:g.nextOrder++,kind:'voyage',target:q.target,pos:q.destination,origin:q.origin,component:g.landmass[q.destination],budget:q.budget,original:q.budget,captured:0,queue:[],seen:new Set(),wave:new Map(),recent:[],progress:0,start:g.time,arrival:g.time+q.duration};
+ n.orders.push(o);return {ok:true,order:o};
 }
 function endOrder(g,n,o,why){if(n.id===0)n.lastOrder={time:g.time,captured:o.captured,why};if(n.id!==0||n.auto){const delay=o.target<0?1.5:g.o.difficulty==='Difícil'?4:g.o.difficulty==='Fácil'?12:8;n.next=Math.max(n.next,g.time+delay)}return false}
 export function stopOrder(g,id,orderId){const n=g.nations[id];for(const o of n.orders)if(orderId===undefined||o.id===orderId)endOrder(g,n,o,'Cancelado · reserva liberada');n.orders=orderId===undefined?[]:n.orders.filter(o=>o.id!==orderId)}
+function claim(g,n,o,p,cost,cash){
+ const other=g.owner[p],defender=other>=0?g.nations[other]:null;n.force-=cost;n.treasury-=cash;o.budget-=cost;changeOwner(g,p,n.id);n.area++;
+ if(defender){defender.area=Math.max(0,defender.area-1);defender.force=Math.max(0,defender.force-cost*.35);trimAllocations(defender)}
+ o.captured++;o.recent.push(p);if(o.recent.length>220)o.recent.shift();
+}
 function pulse(g,n,o,dt,weight){
  if(o.target>=0&&treaty(g,n.id,o.target)?.peace)return endOrder(g,n,o,'Pacto acordado');
- if(o.anchor===undefined){aim(g,o,o.queue[0]??o.pos);o.recent=[]}
- let rate=(72+Math.sqrt(n.area)*2.5)*clamp(n.stability/75,.45,1.12)/(1+clamp(n.stats.pressure-1,0,4)*.32);
+ if(o.kind==='voyage'){
+  if(g.time<o.arrival)return true;
+  if(g.owner[o.pos]!==o.target)return endOrder(g,n,o,'El destino cambió de control');
+  if(o.budget<180||n.force<180)return endOrder(g,n,o,'Reserva insuficiente para completar la conexión');
+  claim(g,n,o,o.pos,180,0);o.kind='land';o.start=g.time;
+  if(o.target>=0)setRel(g,n.id,o.target,relation(g,n.id,o.target)-10);
+  seedWave(g,n,o,neighbors(g,o.pos).filter(p=>canTake(g,n.id,o.target,g.owner[p])));
+  if(n.id===0)event(g,'Conexión marítima completada.','good');if(!o.queue.length)return endOrder(g,n,o,'Costa conectada');
+ }
+ if(!o.wave||o.anchor===undefined||!o.queue.length){seedWave(g,n,o,frontier(g,n,o.target,o.pos));if(!o.queue.length)return endOrder(g,n,o,'Frontera completada')}
+ let rate=(g.o.scale===3?102:72)+Math.sqrt(n.area)*2;rate*=clamp(n.stability/75,.45,1.12)/(1+clamp(n.stats.pressure-1,0,4)*.32);
  if(o.target>=0)rate*=.55;
- o.progress+=dt*clamp(rate,22,165)*weight;let steps=Math.floor(o.progress);o.progress-=steps;
- let made=0,attempt=0,sorted=false;
- while(steps>0&&attempt++<steps*6+150){
-  if(!o.queue.length){o.queue=frontier(g,n,o.target,o.pos,120);o.seen=new Set(o.queue);if(!o.queue.length)break;aim(g,o,o.queue[0]);sorted=false;}
-  if(!sorted||made%3===0){sortQueue(g,n,o);sorted=true}
-  const p=o.queue.shift(),other=g.owner[p];o.seen.delete(p);
-  if(!canTake(g,n.id,o.target,other)||!adjacent(g,n.id,p))continue;
-  const defender=other>=0?g.nations[other]:null,cost=other<0?8:clamp(21+(defender.force/Math.max(1,defender.area))*1.55+defender.stats.fort*.85,21,85);
-  const cash=other<0?0:1.55;
-  if(o.budget<cost||n.force<cost){return endOrder(g,n,o,'Asignación completada')}
+ o.progress+=dt*clamp(rate,22,g.o.scale===3?210:165)*weight;let steps=Math.floor(o.progress);o.progress-=steps;
+ let made=0,attempt=0;
+ if(steps>0)sortQueue(g,n,o);
+ while(steps>0&&o.queue.length&&attempt++<steps*6+150){
+  const p=o.queue.shift(),other=g.owner[p],depth=o.wave.get(p)??0;o.seen.delete(p);o.wave.delete(p);
+  if(g.landmass[p]!==o.component||!canTake(g,n.id,o.target,other)||!adjacent(g,n.id,p))continue;
+  const defender=other>=0?g.nations[other]:null,cost=other<0?8:clamp(21+(defender.force/Math.max(1,defender.area))*1.55+defender.stats.fort*.85,21,85),cash=other<0?0:1.55;
+  if(o.budget<cost||n.force<cost)return endOrder(g,n,o,'Asignación completada');
   if(n.treasury<cash)return endOrder(g,n,o,'Tesoro insuficiente en la disputa');
-  n.force-=cost;n.treasury-=cash;o.budget-=cost;g.owner[p]=n.id;n.area++;if(defender){defender.area=Math.max(0,defender.area-1);defender.force=Math.max(0,defender.force-cost*.35);trimAllocations(defender)}
-  o.captured++;made++;steps--;g.versionPaint++;
-  o.recent.push(p);if(o.recent.length>220)o.recent.shift();
-  for(const j of neighbors(g,p))if(canTake(g,n.id,o.target,g.owner[j])&&!o.seen.has(j)){o.seen.add(j);o.queue.push(j)}
+  claim(g,n,o,p,cost,cash);made++;steps--;
+  for(const j of neighbors(g,p))if(canTake(g,n.id,o.target,g.owner[j])&&!o.seen.has(j)){o.seen.add(j);o.queue.push(j);o.wave.set(j,depth+1)}
+  
  }
  if(o.budget<8)return endOrder(g,n,o,'Asignación completada');
  if(!o.queue.length)return endOrder(g,n,o,'Frontera completada');
@@ -186,12 +256,13 @@ function bot(g,n,r){
  if(g.o.diplomacy&&g.time>=n.nextDip){n.nextDip=g.time+12+r()*22;let other=-1;for(let tries=0;tries<25&&n.front.length;tries++){const q=n.front[Math.floor(r()*n.front.length)];other=neighbors(g,q).map(j=>g.owner[j]).find(a=>a>=0&&a!==n.id)??-1;if(other>=0)break}if(other>=0){let rel=relation(g,n.id,other);if(rel<61&&n.treasury>900&&r()<.4)diplomacy(g,n.id,other,'gift');else if(rel>=50&&!treaty(g,n.id,other)?.trade)diplomacy(g,n.id,other,'trade');else if(rel>=58&&g.nations[other].area>n.area*1.6&&!treaty(g,n.id,other)?.peace)diplomacy(g,n.id,other,'peace');else if(n.treasury<350&&rel>=60)diplomacy(g,n.id,other,'borrow',300)}}
  if(n.orders.length>=1||g.time<n.next||available(n)<s.cap*.2||s.pressure>2.6||n.stability<40)return;n.next=g.time+1.6+r()*3/hard;
  let choices=[];for(let t=0;t<Math.min(n.front.length,72);t++){const i=n.front[Math.floor(r()*n.front.length)];for(const j of neighbors(g,i)){const a=g.owner[j];if(a< -1||a===n.id||a>=0&&treaty(g,n.id,a)?.peace)continue;let score=a===-1?60:25+clamp((n.area/(g.nations[a].area+100))*7,0,22)-relation(g,n.id,a)*.18;if(a>=0){const other=g.nations[a],rel=relation(g,n.id,a);if(g.time<15||available(n)<s.cap*.34||n.treasury<150||rel>=76||other.force>n.force*2.1&&n.personality!=='Expansionista')continue;score+=(n.personality==='Expansionista'?8:n.personality==='Mercantil'?-10:0);if(other.stats?.pressure>1.5)score+=4;if(rel>=65)score-=20}choices.push([score+r()*25,j])}}
- choices.sort((a,b)=>b[0]-a[0]);const initiative=choices.length&&g.owner[choices[0][1]]>=0?(n.personality==='Expansionista'?.62:.35):.83;if(choices.length&&r()<Math.min(.95,initiative*hard))issueOrder(g,n.id,choices[0][1],clamp(.24+r()*.24*hard,.18,.6))
+ choices.sort((a,b)=>b[0]-a[0]);if(!choices.length&&g.time>30&&n.counts.port&&n.treasury>900&&r()<.16){let best=-1,dist=Infinity;for(let i=0;i<45;i++){const p=g.coasts[Math.floor(r()*g.coasts.length)];if(g.owner[p]!==-1)continue;const d=distance(g,n.capital,p);if(d<dist){best=p;dist=d}}if(best>=0)issueVoyage(g,n.id,best,.32);return}
+ const initiative=choices.length&&g.owner[choices[0][1]]>=0?(n.personality==='Expansionista'?.62:.35):.83;if(choices.length&&r()<Math.min(.95,initiative*hard))issueOrder(g,n.id,choices[0][1],clamp(.24+r()*.24*hard,.18,.6))
 }
-function fragment(g,n,r){if(!g.o.unrest||n.stability>29||n.area<450||r()>.035)return;const pos=n.front[Math.floor(r()*n.front.length)];if(pos===undefined||distance(g,pos,n.capital)<40)return;const max=Math.min(1000,Math.floor(n.area*.065)),queue=[pos],seen=new Set([pos]);let removed=0;while(queue.length&&removed<max){let p=queue.shift();if(g.owner[p]!==n.id||distance(g,p,n.capital)<30)continue;g.owner[p]=-1;removed++;for(const j of neighbors(g,p))if(g.owner[j]===n.id&&!seen.has(j)){seen.add(j);queue.push(j)}}if(removed>0){n.stability=clamp(n.stability+5,0,100);n.area-=removed;g.versionPaint++;if(n.id===0)event(g,'Una región se ha separado de tu Estado.','warn')}}
+function fragment(g,n,r){if(!g.o.unrest||n.stability>29||n.area<450||r()>.035)return;const pos=n.front[Math.floor(r()*n.front.length)];if(pos===undefined||distance(g,pos,n.capital)<40)return;const max=Math.min(1000,Math.floor(n.area*.065)),queue=[pos],seen=new Set([pos]);let removed=0;while(queue.length&&removed<max){let p=queue.shift();if(g.owner[p]!==n.id||distance(g,p,n.capital)<30)continue;changeOwner(g,p,-1);removed++;for(const j of neighbors(g,p))if(g.owner[j]===n.id&&!seen.has(j)){seen.add(j);queue.push(j)}}if(removed>0){n.stability=clamp(n.stability+5,0,100);n.area-=removed;g.versionPaint++;if(n.id===0)event(g,'Una región se ha separado de tu Estado.','warn')}}
 export function tick(g,dt=.2){
  if(!g.started||g.finished)return;g.time+=dt;const r=rng((g.seed+Math.round(g.time*1000))>>>0);
- if(g.time-g.lastScan>=.65){
+ if(g.time-g.lastScan>=(g.o.scale===3?.85:.65)){
   scan(g);
   for(const n of g.nations){if(!n.alive||!n.area)continue;const s=n.stats;
    const stress=clamp(s.pressure-.90,0,3.8),foodStress=clamp(1-s.foodRatio,0,1)*clamp(1-n.resources.food/Math.max(1,s.foodNeed*8),0,1),target=clamp(86+(n.integration-75)*.20+(n.investment-20)*.32+n.autonomy*.16-(n.tax-22)*.75-stress*16-foodStress*26+s.hospital*1.5-(n.austerity?12:0),12,100);
@@ -211,5 +282,12 @@ export function tick(g,dt=.2){
  if(!g.nations[0].alive&&g.nations[0].area===0){g.finished=true;event(g,'Tu Estado ha perdido su territorio.','warn')}
  if(!g.victor&&g.o.victory!=='Libre'&&((g.o.victory==='Dominio'&&g.nations[0].area/g.land.length>=.65)||(g.o.victory==='Prosperidad'&&g.nations[0].treasury>=100000&&g.nations[0].stability>=85&&g.nations[0].stats.city>=10))){g.victor=true;event(g,'¡Objetivo cumplido!','good');if(!g.o.continueVictory)g.finished=true}
 }
-export function serialize(g){return JSON.stringify({...g,land:undefined,owner:Array.from(g.owner),nations:g.nations.map(n=>({...n,front:undefined,orders:n.orders.map(o=>({...o,seen:[...o.seen]})),order:undefined}))})}
-export function deserialize(data){const x=typeof data==='string'?JSON.parse(data):data;if(x.version!==VERSION)throw Error('Versión antigua');const m=MAPS[x.o.map];x.owner=Int16Array.from(x.owner);x.land=new Int32Array(m.land);let j=0;for(let i=0;i<x.owner.length;i++)if(x.owner[i]>=-1)x.land[j++]=i;x.nextOrder??=1;for(const n of x.nations){n.orders??=n.order?[{...n.order,id:x.nextOrder++}]:[];for(const o of n.orders)o.seen=new Set(o.seen||o.queue);delete n.order;n.front=[];trimAllocations(n)}scan(x);return x}
+export function serialize(g){const runs=[];let value=g.owner[0],count=0;for(const x of g.owner){if(x===value){count++;continue}runs.push(value,count);value=x;count=1}runs.push(value,count);return JSON.stringify({...g,land:undefined,landmass:undefined,coasts:undefined,paintDirty:undefined,owner:undefined,ownerRuns:runs,nations:g.nations.map(n=>({...n,front:undefined,orders:n.orders.map(o=>({...o,seen:undefined,wave:undefined,recent:undefined,queue:undefined})),order:undefined}))})}
+export function deserialize(data){
+ const x=typeof data==='string'?JSON.parse(data):data;if(x.version!==VERSION||!MAPS[x.o?.map]||x.w*x.h>4000000||x.w<=0||x.h<=0)throw Error('Partida no válida');
+ if(Array.isArray(x.ownerRuns)){const owner=new Int16Array(x.w*x.h);let at=0;for(let k=0;k<x.ownerRuns.length;k+=2){const id=x.ownerRuns[k],count=x.ownerRuns[k+1];if(!Number.isInteger(id)||id< -2||id>=x.nations.length||!Number.isInteger(count)||count<=0||at+count>owner.length)throw Error('Mapa no válido');owner.fill(id,at,at+count);at+=count}if(at!==owner.length)throw Error('Mapa incompleto');x.owner=owner;delete x.ownerRuns}
+ else {if(!Array.isArray(x.owner)||x.owner.length!==x.w*x.h)throw Error('Mapa no válido');x.owner=Int16Array.from(x.owner)}
+ const land=[];for(let i=0;i<x.owner.length;i++)if(x.owner[i]>=-1)land.push(i);x.land=Int32Array.from(land);x.o.scale=x.w===MAPS[x.o.map].w?1:3;topology(x);x.nextOrder??=1;
+ for(const n of x.nations){n.orders??=n.order?[{...n.order,id:x.nextOrder++}]:[];for(const o of n.orders){o.queue=[];o.seen=new Set();o.wave=new Map();o.recent=[];o.anchor=undefined;o.component=x.landmass[o.pos]||0}delete n.order;n.front=[];trimAllocations(n)}
+ scan(x);return x;
+}

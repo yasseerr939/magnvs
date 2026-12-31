@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {createGame,begin,scan,tick,issueOrder,neighbors,available,committed,allocation,stopOrder,build,quoteBuilding,serialize,deserialize,rng} from '../dist/engine.js';
 const nearestNeutral=(g,n)=>n.front.flatMap(i=>neighbors(g,i)).filter(x=>g.owner[x]===-1);
 function start(seed,map='med',bots=40){
- const g=createGame({map,bots,seed,crises:false,unrest:false}),n=g.nations[0],p=g.land[Math.floor(g.land.length*.48)];
+ const g=createGame({scale:1,map,bots,seed,crises:false,unrest:false}),n=g.nations[0],p=g.land[Math.floor(g.land.length*.48)];
  assert(begin(g,g.owner[p]===-1?p:g.land.find(i=>g.owner[i]===-1)));return {g,n};
 }
 // Reproduce the original lock, even with no improvements and zero starting treasury.
@@ -21,7 +21,7 @@ for(const [map,seed] of [['med',9813],['europe',821],['world',421]]){
 }
 // A single directional order on unobstructed land must stay connected and compact.
 {
- const g=createGame({map:'med',bots:4,seed:123,crises:false}),n=g.nations[0];
+ const g=createGame({scale:1,map:'med',bots:4,seed:123,crises:false}),n=g.nations[0];
  for(const m of g.nations.slice(1))m.next=Infinity;
  const p=g.land.find(i=>i%g.w>120&&i%g.w<550&&Math.floor(i/g.w)>150&&Math.floor(i/g.w)<g.h-30&&[-25,0,25].every(dx=>[-25,0,25].every(dy=>g.owner[i+dx+dy*g.w]===-1)));
  assert(begin(g,p));assert(issueOrder(g,0,p+25,.7).ok);for(let i=0;i<100;i++)tick(g,.1);scan(g);

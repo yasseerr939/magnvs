@@ -38,3 +38,12 @@ Prototype: balance, economic detail and bots need extended human playtesting. No
 - Lowered visual noise, added contextual budget recovery and displayed the reserve recovery rate. Existing v2 saves and maps are retained.
 - Bots use the same constraints, prioritize administrative capacity and food, and consider liquidity and relations before disputes, consolidate between claims, and avoid automatic disputes during the first 15 seconds. Incoming disputes are highlighted on the map.
 - Regression suite: `node test/playability.test.mjs` (zero treasury, repeated expansion past 45 seconds on three maps, austerity, administration, reserve accounting and a five-minute 100-bot stress simulation with non-dispute pacts protecting the test nation).
+
+## Alpha 0.5 — expanded atlas and navigation
+- New games use a 3× denser grid per axis (approximately 9× playable area). The original Natural Earth 1:110m raster is resampled; this increases cell resolution, not geographic source detail. Existing games retain their original resolution.
+- Expansion grows in broad contiguous frontier layers, scoped to the clicked landmass. Clicking a disconnected island no longer redirects an order to mainland neutral cells.
+- Explicit Navigate mode (N) selects a coastal destination on a port-connected or capital-connected game board; a timed symbolic expedition consumes simulated gold and reserve. Treaties and changed destinations are respected.
+- Political repaint uses dirty cells, compact run-length saves prevent large maps from exceeding ordinary browser storage limits, and old raw ownership-array saves are supported.
+- Cartographic symbols, simplified management panels, responsive action controls, separate landing page and dedicated guide, FAQ, privacy, disclaimer and credits.
+- `node test/world.test.mjs`: enlarged grid, Corsica, timed voyage and its saved state, pacts, legacy save, connected broad frontier, 100-rival enlarged-map load test.
+- `dist/index.html` is the public start page; `dist/play.html` is the game. Existing localStorage key is unchanged.
