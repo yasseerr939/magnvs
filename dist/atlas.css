@@ -44,3 +44,4 @@ body{background:#2d4d60}.hud{gap:7px;top:10px;left:10px;right:10px}
 .map-legend{position:absolute;top:118px;left:10px;display:grid;gap:3px;padding:8px 10px;background:#142527ef;color:#f5eee1;border:1px solid #718a7e;border-radius:4px;box-shadow:var(--shadow);font-size:.77rem;pointer-events:none;z-index:2}
 .map-legend[hidden]{display:none}.map-legend b{font-size:.8rem;margin-bottom:3px}.map-legend span{display:flex;align-items:center;gap:7px}.map-legend i{width:9px;height:9px;background:#6f9f80;border:1px solid #aebdad}.map-legend span:nth-child(3) i{background:#c4ab67}.map-legend span:nth-child(4) i{background:#b66a5c}
 @media(max-width:760px){.map-legend{top:147px;left:5px;font-size:.69rem}}
+.drawer .city-role-list button:not(:disabled):hover{background:#304d44;border-color:#e8bc83}

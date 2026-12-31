@@ -19,11 +19,16 @@ function hash(x,y){let v=Math.imul(x+137,374761393)+Math.imul(y+619,668265263);v
 function noise(x,y,scale){let a=x/scale,b=y/scale,i=Math.floor(a),j=Math.floor(b);a-=i;b-=j;a=a*a*(3-2*a);b=b*b*(3-2*b);return (hash(i,j)*(1-a)+hash(i+1,j)*a)*(1-b)+(hash(i,j+1)*(1-a)+hash(i+1,j+1)*a)*b}
 function terrainBase(){
  bitmap.width=g.w;bitmap.height=g.h;base=new Uint8ClampedArray(g.w*g.h*4);const spec=MAPS[g.o.map],factor=g.o.scale||1;
+ // Distance from the real land mask gives coastal shallows and a gentle shoreline.
+ // Terrain shading is stylized, not a measured elevation model.
+ const shore=new Uint8Array(g.owner.length).fill(60),mask=g.owner,w=g.w,h=g.h;
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=y*w+x,land=mask[i]>=-1;if((x>0&&(mask[i-1]>=-1)!==land)||(x<w-1&&(mask[i+1]>=-1)!==land)||(y>0&&(mask[i-w]>=-1)!==land)||(y<h-1&&(mask[i+w]>=-1)!==land))shore[i]=0;else{if(x>0)shore[i]=Math.min(shore[i],shore[i-1]+1);if(y>0)shore[i]=Math.min(shore[i],shore[i-w]+1)}}
+ for(let y=h-1;y>=0;y--)for(let x=w-1;x>=0;x--){const i=y*w+x;if(x<w-1)shore[i]=Math.min(shore[i],shore[i+1]+1);if(y<h-1)shore[i]=Math.min(shore[i],shore[i+w]+1)}
  for(let y=0;y<g.h;y++){const lat=spec.north+(spec.south-spec.north)*y/g.h,polar=clamp((Math.abs(lat)-65)/16,0,1);for(let x=0;x<g.w;x++){
  const i=y*g.w+x,j=i*4,land=g.owner[i]>=-1,na=noise(x,y,56*factor);
- const edge=(x>0&&(g.owner[i-1]===-2)!==!land)||(x<g.w-1&&(g.owner[i+1]===-2)!==!land)||(y>0&&(g.owner[i-g.w]===-2)!==!land)||(y<g.h-1&&(g.owner[i+g.w]===-2)!==!land);
- if(!land){base[j]=edge?68:43+na*9;base[j+1]=edge?108:75+na*10;base[j+2]=edge?123:94+na*12}
- else{const dryness=clamp((1-Math.abs(Math.abs(lat)-27)/17)*(.64+na*.22),0,1),lush=[189,199,171],sand=[221,204,169],snow=[237,237,224];for(let t=0;t<3;t++){let c=lush[t]*(1-dryness)+sand[t]*dryness;c=c*(1-polar)+snow[t]*polar;base[j+t]=c+(na-.5)*9-(edge?13:0)}}
+ const edge=shore[i]===0;
+ if(!land){const shallow=Math.max(0,1-shore[i]/(16*factor));base[j]=43+na*5+shallow*23;base[j+1]=75+na*5+shallow*29;base[j+2]=94+na*6+shallow*26}
+ else{const dryness=clamp((1-Math.abs(Math.abs(lat)-27)/17)*(.62+na*.26),0,1),lush=[186,199,170],sand=[224,208,174],snow=[237,237,224],detail=noise(x+318,y-96,7*factor),broad=noise(x-124,y+236,23*factor),shade=(na-.5)*18+(broad-.5)*13+(detail-.5)*8+(hash(x,y)-.5)*2;for(let t=0;t<3;t++){let c=lush[t]*(1-dryness)+sand[t]*dryness;c=c*(1-polar)+snow[t]*polar;base[j+t]=c+shade-(edge?12:0)}}
  base[j+3]=255;
  }}
  image=bctx.createImageData(g.w,g.h);g.paintDirty=new Set();stabilityBands=[];lastPaint=-1;needsDraw=true;cameraTarget=null;paintMap(true)
@@ -104,6 +109,12 @@ function draw(now){if(!image||canvas.width<2)return;calcView();const {w,h,scale,
  if(b.role&&b.role!=='general'&&view.scale>1.1){ctx.fillStyle=({trade:'#e9be78',supply:'#9fe0a8',administration:'#a4cde4',science:'#c5a6e2'})[b.role]||'#e4e9d8';ctx.fillRect(Math.round(sx-size/2+3),Math.round(sy+size/2-4),size-6,3)}
  if(b.level>1&&zoom>1.7){ctx.fillStyle='#142d29';ctx.fillRect(sx+size/2-5,sy+size/2-5,11,10);ctx.font=font(9,'800');ctx.fillStyle='#f7eaca';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(b.level,sx+size/2+.5,sy+size/2)}
  if((zoom>3.1||b.id===selectedBuilding)&&(b.type==='city'||b.type==='capital')&&(own===0||b.id===selectedBuilding)&&!/^Ciudad(?: \d+)?$|^Capital$/.test(b.name)){ctx.font=font(10);const tw=ctx.measureText(b.name).width+8,ty=sy+size/2+9;if(b.id===selectedBuilding||!used.some(q=>Math.abs(q.x-sx)<(q.w+tw)/2&&Math.abs(q.y-ty)<(q.h+14)/2)){used.push({x:sx,y:ty,w:tw,h:14});ctx.textAlign='center';ctx.textBaseline='middle';ctx.strokeStyle='#1b322b';ctx.lineWidth=2.7;ctx.fillStyle='#fbecd0';ctx.strokeText(b.name,sx,ty);ctx.fillText(b.name,sx,ty)}}}
+ if(g.started&&zoom>=2.2){
+ const m=MAPS[g.o.map];ctx.font=font(clamp(10+zoom*.07,10,12),'600');ctx.textAlign='left';ctx.textBaseline='middle';
+ for(const [name,lon,lat] of citiesGeography[g.o.map]||[]){const tx=x+(lon-m.west)/(m.east-m.west)*g.w*scale,ty=y+(m.north-lat)/(m.north-m.south)*g.h*scale,p=posAt(tx,ty);if(tx<8||tx>w-40||ty<72||ty>h-145||p<0||g.owner[p]!==-1)continue;
+ const len=ctx.measureText(name).width+14,cx=tx+len/2;if(used.some(q=>Math.abs(q.x-cx)<(q.w+len)/2&&Math.abs(q.y-ty)<(q.h+14)/2)||onScreenBuildings.some(q=>Math.abs(q.x-cx)<len/2+12&&Math.abs(q.y-ty)<22))continue;
+ used.push({x:cx,y:ty,w:len,h:14});ctx.fillStyle='#374d45';ctx.fillRect(Math.round(tx)-1,Math.round(ty)-1,3,3);ctx.fillStyle='#354a43';ctx.strokeStyle='#e7e2c6c0';ctx.lineWidth=2;ctx.strokeText(name,tx+5,ty);ctx.fillText(name,tx+5,ty)}
+ }
  if(g.started)for(const o of g.nations[0].orders){
  if(o.kind==='voyage'){const [ax,ay]=px(o.origin),[bx,by]=px(o.pos),t=clamp((g.time-o.start)/(o.arrival-o.start),0,1),mx=ax+(bx-ax)*t,my=ay+(by-ay)*t;ctx.fillStyle='#f0e2b9';ctx.fillRect(mx-5,my-3,10,6);ctx.strokeStyle='#f0e2b9';ctx.strokeRect(bx-5,by-5,10,10);continue;}
  const recent=(o.recent||[]).slice(-24);ctx.fillStyle='#ffebae35';for(const p of recent)if(g.owner[p]===0){const [x,y]=px(p);ctx.fillRect(x-scale/2,y-scale/2,scale+.35,scale+.35)}
