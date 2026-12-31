@@ -1,4 +1,5 @@
 import {MAPS} from './maps.js';
+import {maritimeRoute} from './navigation.js';
 import {namePolity, regionalName, regionalRuler, settlementName, migrateIdentity} from './identity-data.js';
 export const VERSION=2, clamp=(n,a,b)=>Math.max(a,Math.min(b,n)), ERAS=['Antigüedad','Clásica','Medieval','Moderna','Industrial','Contemporánea','Digital'];
 // All strength, resources, territorial contests, and finance in MAGNVS are abstract game statistics.
@@ -161,14 +162,14 @@ export function scan(g){
   n.cx=a?n.sumX/a:0;n.cy=a?n.sumY/a:0;
   if(n.capital>=0&&g.owner[n.capital]!==n.id)n.capital=n.cityList[0]?.pos??n.front[0]??-1;if(!a&&g.started){n.alive=false;n.orders=[]}
   const large=g.o.scale===3,mature=n.cityList.reduce((sum,b)=>sum+b.level*clamp((b.development??35)/100,0,1),0),urbanBonus=large?mature:0;
-  const pop=(a*(g.o.rebuild?160:380)+capital*14000+city*19000+hospital*2700+urbanBonus*6000)*(n.demography??1),cap=Math.min(pop*.115,2200+Math.sqrt(a)*525+city*(large?1050:500)+urbanBonus*260+fort*250),govCap=((large?3000:1450)+capital*(large?1200:800)+admin*(large?2400:1800)+school*170+city*(large?450:220)+roads*(large?230:170)+urbanBonus*160+n.cityRoles.administration*320)*(1+reformLevel(n,'admin')*.05),load=a*(1+(100-n.integration)*.004),pressure=a?load/govCap:0;
+  const pop=(a*(g.o.rebuild?160:380)+capital*14000+city*19000+hospital*2700+urbanBonus*6000)*(n.demography??1),cap=Math.min(pop*.115,2200+Math.sqrt(a)*(g.o.rebuild?365:525)+city*(large?1050:500)+urbanBonus*260+fort*250),govCap=((large?3000:1450)+capital*(large?1200:800)+admin*(large?2400:1800)+school*170+city*(large?450:220)+roads*(large?230:170)+urbanBonus*160+n.cityRoles.administration*320)*(1+reformLevel(n,'admin')*.05),load=a*(1+(100-n.integration)*.004),pressure=a?load/govCap:0;
   const links=n.tradePartners||0;
-  const foodNeed=a*.025+city*5+capital*4,foodProduction=(a*.026+farms*30+(c.granary||0)*6+n.cityRoles.supply*13)*(1+reformLevel(n,'supply')*.04),foodRatio=foodNeed?foodProduction/foodNeed:1;
+  const foodNeed=a*.025+city*5+capital*4+(g.o.rebuild?n.force*.0007:0),foodProduction=(a*.026+farms*30+(c.granary||0)*6+n.cityRoles.supply*13)*(1+reformLevel(n,'supply')*.04),foodRatio=foodNeed?foodProduction/foodNeed:1;
   const energyNeed=industry*2.8+(c.airport||0)*3+(c.rail||0)*.45,energyMade=a*.002+(c.power||0)*14,energyRatio=energyNeed?energyMade/energyNeed:1,energyStress=clamp(1-energyRatio,0,1)*clamp(1-n.resources.energy/Math.max(1,energyNeed*8),0,1);
   const base=(a*.092+capital*25+city*(large?24:17)+urbanBonus*12+markets*14+industry*28*(1-energyStress*.55)+ports*7+roads*3+(c.airport||0)*16)*(1+n.era*.08)*(1+reformLevel(n,'supply')*.02);
   const crisis=n.crisisUntil>g.time?.65:1;
-  const taxes=base*crisis*clamp(n.tax/22,.45,1.8)*clamp(.45+n.stability*.0055,.45,1)*(.76+n.integration*.0024),trade=(ports*10+Math.min(n.partnerVolume,n.tradeCapacity)*(3+Math.sqrt(ports)*2.6)+markets*3+(c.airport||0)*6+n.cityRoles.trade*12)*crisis*(1+reformLevel(n,'trade')*.07);
-  const income=taxes+trade,essential=a*.025+capital*3+city*4+admin*4+industry*5+farms*1+fort*2+ports*2+n.force*(g.o.rebuild?.0014:.00045)+Object.values(n.cityRoles).reduce((a,b)=>a+b,0)*2+clamp(pressure-1,0,3)*a*.013;
+  const taxes=base*crisis*(g.o.rebuild?1/(1+Math.max(0,pressure-1)*.24):1)*clamp(n.tax/22,.45,1.8)*clamp(.45+n.stability*.0055,.45,1)*(.76+n.integration*.0024),trade=(ports*10+Math.min(n.partnerVolume,n.tradeCapacity)*(3+Math.sqrt(ports)*2.6)+markets*3+(c.airport||0)*6+n.cityRoles.trade*12)*crisis*(1+reformLevel(n,'trade')*.07);
+  const income=taxes+trade,essential=a*.025+capital*3+city*4+admin*4+industry*5+farms*1+fort*2+ports*2+n.force*(g.o.rebuild?.0022:.00045)+Object.values(n.cityRoles).reduce((a,b)=>a+b,0)*2+clamp(pressure-1,0,3)*a*.013;
   const programCost=base*Object.values(n.reforms||{}).reduce((a,b)=>a+b,0)*.0035,discretionary=base*(n.investment*.006+n.research*.003),normalCost=essential+discretionary+programCost;
   // At low liquidity, defer public projects and temporarily reduce services. The
   // remaining surplus repays the treasury; no negative balance or infinite trap.
@@ -176,8 +177,10 @@ export function scan(g){
   const cost=n.austerity?Math.min(normalCost,income*.82):normalCost;
   const foodStress=clamp(1-foodRatio,0,1)*clamp(1-n.resources.food/Math.max(1,foodNeed*8),0,1);
   const logistics=large?Math.min(.6,.11*Math.sqrt(roads)+.075*Math.sqrt(c.granary||0)+.10*Math.sqrt(n.cityRoles.supply)):0;
-  const reserveRate=(85+Math.sqrt(a)*12)*(large?1+.55/(1+a/4500):1)*(1+logistics)*clamp(n.stability/80,.32,1.2)/(1+clamp(pressure-1,0,4)*.36)*(1-foodStress*.55)*(n.austerity?.68:1);
-  n.pop=pop;n.debt=g.loans.filter(l=>l.to===n.id).reduce((s,l)=>s+l.left,0);n.stats={pop,cap,govCap,load,pressure,foodNeed,foodProduction,foodRatio,taxes,trade,income,cost,normalCost,programCost,net:income-cost,reserveRate,logistics,urbanDevelopment:n.cityList.length?Math.round(n.cityList.reduce((v,b)=>v+(b.development??35),0)/n.cityList.length):0,city:city+capital,links,school,hospital,fort,ports,tradeCapacity:n.tradeCapacity,partnerVolume:n.partnerVolume,cityRoles:{...n.cityRoles},score:a+city*100+markets*35+n.era*100+n.stability*3,wood:a*.008+roads*.7,ore:a*.003+(c.mine||0)*8,energy:energyMade-energyNeed,energyNeed,energyMade,energyRatio,energyStress};
+  const readiness=g.o.rebuild?clamp((.55+.45*n.stability/100)*clamp(.65+n.integration/285,.65,1)*(1-foodStress*.45)*(n.austerity?.79:1)/(1+Math.max(0,pressure-1)*.18),.25,1):1;
+  const defense=g.o.rebuild?clamp((Math.max(0,n.force-committed(n))*.75+Math.min(n.force,committed(n))*.18)/Math.max(30,n.front.length),0,100):0;
+  const reserveRate=(85+Math.sqrt(a)*(g.o.rebuild?9:12))*(large?1+.55/(1+a/4500):1)*(1+logistics)*clamp(n.stability/80,.32,1.2)/(1+clamp(pressure-1,0,4)*.36)*(1-foodStress*.55)*(n.austerity?.68:1);
+  n.pop=pop;n.debt=g.loans.filter(l=>l.to===n.id).reduce((s,l)=>s+l.left,0);n.stats={pop,cap,readiness,defense,govCap,load,pressure,foodNeed,foodProduction,foodRatio,taxes,trade,income,cost,normalCost,programCost,net:income-cost,reserveRate,logistics,urbanDevelopment:n.cityList.length?Math.round(n.cityList.reduce((v,b)=>v+(b.development??35),0)/n.cityList.length):0,city:city+capital,links,school,hospital,fort,ports,tradeCapacity:n.tradeCapacity,partnerVolume:n.partnerVolume,cityRoles:{...n.cityRoles},score:a+city*100+markets*35+n.era*100+n.stability*3,wood:a*.008+roads*.7,ore:a*.003+(c.mine||0)*8,energy:energyMade-energyNeed,energyNeed,energyMade,energyRatio,energyStress};
   if(n.oldArea&&a>n.oldArea)n.integration=clamp((n.integration*n.oldArea+(a-n.oldArea)*35)/a,0,100);n.oldArea=a;if(g.started&&a)updateRecords(g,n);
  }
  g.lastScan=g.time;
@@ -216,7 +219,7 @@ function seedWave(g,n,o,candidates){
  if(!o.queue.length)o.queue=[anchor];o.seen=new Set(o.queue);o.wave=new Map(o.queue.map(p=>[p,0]));
 }
 function priority(g,n,o,p){const x=p%g.w,y=Math.floor(p/g.w);let support=0;if(x&&g.owner[p-1]===n.id)support++;if(x<g.w-1&&g.owner[p+1]===n.id)support++;if(y&&g.owner[p-g.w]===n.id)support++;if(y<g.h-1&&g.owner[p+g.w]===n.id)support++;
- if(g.o.rebuild)return (o.wave.get(p)??0)*5+Math.sqrt(distance(g,o.anchor,p))*.4-support*7+Math.sqrt(distance(g,o.pos,p))*.035;return (o.wave.get(p)??0)*14+Math.sqrt(distance(g,o.anchor,p))*.23+Math.sqrt(distance(g,o.pos,p))*.045-support*4.4;
+ if(g.o.rebuild)return (o.wave.get(p)??0)*1.4+Math.sqrt(distance(g,o.anchor,p))*2.2-support*4.8+Math.sqrt(distance(g,o.pos,p))*.23;return (o.wave.get(p)??0)*14+Math.sqrt(distance(g,o.anchor,p))*.23+Math.sqrt(distance(g,o.pos,p))*.045-support*4.4;
 }
 function sortQueue(g,n,o){const scored=o.queue.map(p=>[p,priority(g,n,o,p)]);scored.sort((a,b)=>a[1]-b[1]||a[0]-b[0]);o.queue=scored.map(a=>a[0])}
 function trimAllocations(n){
@@ -246,7 +249,7 @@ export function issueOrder(g,id,pos,share=.4,settings={}){
  return {ok:true,order:o};
 }
 function coastalDestination(g,id,pos){
- const owner=g.owner[pos],component=g.landmass[pos];let best=-1,min=Infinity;
+ const owner=g.owner[pos],component=g.landmass[pos];if(coast(g,pos))return pos;let best=-1,min=Infinity;
  for(const p of g.coasts){if(g.landmass[p]!==component||g.owner[p]!==owner)continue;const d=distance(g,pos,p);if(d<min){best=p;min=d}}
  return best;
 }
@@ -262,21 +265,41 @@ export function quoteVoyage(g,id,pos,share=.4){
  if(n.orders.length>=(id===0?4:2))return {ok:false,why:'Cancela un avance antes de navegar.'};
  if(n.orders.some(o=>o.kind==='voyage'&&o.component===g.landmass[destination]&&o.target===target))return {ok:false,why:'Ya hay una expedición hacia ese destino.'};
  const budget=allocation(n,share),cost=150;
- if(n.treasury<cost)return {ok:false,why:'Necesitas 150 de oro para navegar.',cost};
+ if(!g.o.rebuild&&n.treasury<cost)return {ok:false,why:'Necesitas 150 de oro para navegar.',cost};
  if(budget<350)return {ok:false,why:'Necesitas asignar 350 de reserva para navegar.',cost};
+ if(g.o.rebuild){
+  const origins=new Map();for(const b of ports){for(const p of [b.pos,...neighbors(g,b.pos),...neighbors(g,b.pos).flatMap(q=>neighbors(g,q))])if(g.owner[p]===id&&coast(g,p))origins.set(p,Math.max(origins.get(p)||1,b.level))}
+  if(n.capital>=0&&g.owner[n.capital]===id)for(const p of g.coasts)if(g.owner[p]===id&&distance(g,p,n.capital)<=18*18)origins.set(p,Math.max(origins.get(p)||1,1));
+  const candidates=[...origins].sort((a,b)=>distance(g,a[0],destination)-distance(g,b[0],destination)).slice(0,4);let route=null,level=1;
+  for(const [p,l] of candidates){route=maritimeRoute(g,p,destination,id===0?55000:18000);if(route){origin=p;level=l;break}}
+  if(!route)return {ok:false,why:'No hay una ruta marítima abierta desde tus puertos hacia esa costa.'};
+  const travelCost=Math.round(110+route.length*.23/(1+level*.12));if(n.treasury<travelCost)return {ok:false,why:'Necesitas '+travelCost+' de oro para la expedición.',cost:travelCost};
+  return {ok:true,origin,destination,target,budget,cost:travelCost,seaPath:route.points,length:route.length,duration:clamp((4+route.length/85)/(1+Math.min(.7,(level-1)*.14)),4,150)};
+ }
  const portLevel=ports.find(b=>b.pos===origin)?.level||1;return {ok:true,origin,destination,target,budget,cost,duration:clamp((3+Math.sqrt(min)/Math.max(g.w,g.h)*8)/(1+Math.min(.65,(portLevel-1)*.12)),2.5,10)};
 }
 export function issueVoyage(g,id,pos,share=.4){
  const q=quoteVoyage(g,id,pos,share);if(!q.ok)return q;const n=g.nations[id];n.treasury-=q.cost;
- const o={id:g.nextOrder++,kind:'voyage',target:q.target,pos:q.destination,origin:q.origin,component:g.landmass[q.destination],budget:q.budget,original:q.budget,captured:0,queue:[],seen:new Set(),wave:new Map(),recent:[],progress:0,start:g.time,arrival:g.time+q.duration};
+ const o={id:g.nextOrder++,kind:'voyage',target:q.target,pos:q.destination,origin:q.origin,seaPath:q.seaPath,component:g.landmass[q.destination],budget:q.budget,original:q.budget,captured:0,queue:[],seen:new Set(),wave:new Map(),recent:[],progress:0,start:g.time,arrival:g.time+q.duration};
  n.orders.push(o);return {ok:true,order:o};
 }
-function endOrder(g,n,o,why){if(n.id===0)n.lastOrder={time:g.time,captured:o.captured,why};if(n.id!==0||n.auto){const delay=o.target<0?1.5:g.o.difficulty==='Difícil'?4:g.o.difficulty==='Fácil'?12:8;n.next=Math.max(n.next,g.time+delay)}return false}
+function endOrder(g,n,o,why){if(n.id===0)n.lastOrder={id:o.id,time:g.time,captured:o.captured,spent:o.spent||0,expense:o.expense||0,why,target:o.target};if(n.id!==0||n.auto){const delay=o.target<0?1.5:g.o.difficulty==='Difícil'?4:g.o.difficulty==='Fácil'?12:8;n.next=Math.max(n.next,g.time+delay)}return false}
 export function stopOrder(g,id,orderId){const n=g.nations[id];for(const o of n.orders)if(orderId===undefined||o.id===orderId)endOrder(g,n,o,'Cancelado · reserva liberada');n.orders=orderId===undefined?[]:n.orders.filter(o=>o.id!==orderId)}
 function claim(g,n,o,p,cost,cash){
- const other=g.owner[p],defender=other>=0?g.nations[other]:null;n.force-=cost;n.treasury-=cash;o.budget-=cost;changeOwner(g,p,n.id);
+ const other=g.owner[p],defender=other>=0?g.nations[other]:null;n.force-=cost;n.treasury-=cash;o.budget-=cost;o.spent=(o.spent||0)+cost;o.expense=(o.expense||0)+cash;changeOwner(g,p,n.id);
+ if(defender&&g.o.rebuild){const newThreat=defender.lastAttacker!==n.id||(defender.threatUntil??0)<g.time;defender.lastAttacker=n.id;defender.threatPos=p;defender.threatUntil=g.time+24;
+  if(newThreat&&defender.id===0)event(g,'Disputa fronteriza con '+n.name+'. Consulta tus órdenes.','warn');
+  if(newThreat&&defender.id!==0)defender.next=Math.min(defender.next,g.time+.45);
+ }
  if(defender){defender.force=Math.max(0,defender.force-cost*(g.o.rebuild&&o.composition==='infantry'?.45:.35));trimAllocations(defender)}
  o.captured++;o.recent.push(p);if(o.recent.length>220)o.recent.shift();
+}
+export function disputeCost(g,n,o,defender,p){
+ const rt=runtime.get(g)||initializeIndexes(g),w=g.w,x=p%w,y=Math.floor(p/w),cols=Math.ceil(w/16),cx=Math.floor(x/16),cy=Math.floor(y/16);let fort=0;
+ for(let by=Math.max(0,cy-2);by<=cy+2;by++)for(let bx=Math.max(0,cx-2);bx<=Math.min(cols-1,cx+2);bx++)for(const b of rt.buildings.get(by*cols+bx)||[])if(g.owner[b.pos]===defender.id&&['fort','capital'].includes(b.type)&&distance(g,p,b.pos)<=324)fort+=b.type==='fort'?b.level:1;
+ const resistance=24+Math.min(48,(defender.stats.defense||0)*.62)+Math.min(35,fort*5.2);
+ const tactic=o.tactic==='careful'?.78:o.tactic==='push'?1.25:1,composition=o.composition==='archers'?.93:o.composition==='infantry'?1.03:1;
+ return clamp(resistance*tactic*composition/Math.max(.38,n.stats.readiness||1),18,155);
 }
 function pulse(g,n,o,dt,weight){
  if(o.target>=0&&treaty(g,n.id,o.target)?.peace)return endOrder(g,n,o,'Pacto acordado');
@@ -301,14 +324,14 @@ function pulse(g,n,o,dt,weight){
  }
  if(!o.wave||o.anchor===undefined||!o.queue.length){seedWave(g,n,o,frontier(g,n,o.target,o.pos));if(!o.queue.length)return endOrder(g,n,o,'Frontera completada')}
  let rate=g.o.rebuild?45+Math.min(90,Math.sqrt(n.area)*.8):(g.o.scale===3?102:72)+Math.sqrt(n.area)*2;rate*=clamp(n.stability/75,.45,1.12)/(1+clamp(n.stats.pressure-1,0,4)*.32);
- if(g.o.rebuild)rate/=1+Math.max(0,n.stats.pressure-1)*.7;if(o.target>=0)rate*=.55*(g.o.rebuild?(o.tactic==='careful'?.7:o.tactic==='push'?1.25:1):1);else if(g.o.scale===3)rate*=1+.45/(1+n.area/4500);rate*=g.o.duration==='Rápida'?1.25:g.o.duration==='Extendida'?.78:1;
- o.progress+=dt*clamp(rate,22,g.o.scale===3?265:165)*weight;let steps=Math.floor(o.progress);o.progress-=steps;
+ if(g.o.rebuild)rate*=Math.max(.35,n.stats.readiness||1)/(1+Math.max(0,n.stats.pressure-1)*.55);if(o.target>=0)rate*=.55*(g.o.rebuild?(o.tactic==='careful'?.7:o.tactic==='push'?1.25:1):1);else if(g.o.scale===3)rate*=1+.45/(1+n.area/4500);rate*=g.o.duration==='Rápida'?1.25:g.o.duration==='Extendida'?.78:1;
+ o.progress+=dt*clamp(rate,g.o.rebuild?8:22,g.o.scale===3?265:165)*weight;let steps=Math.floor(o.progress);o.progress-=steps;
  let made=0,attempt=0,head=0;
  if(steps>0&&(g.time-(o.sortedAt??-Infinity)>=.09)){sortQueue(g,n,o);o.sortedAt=g.time}
  while(steps>0&&head<o.queue.length&&attempt++<steps*6+150){
   const p=o.queue[head++],other=g.owner[p],depth=o.wave.get(p)??0;o.seen.delete(p);o.wave.delete(p);
   if(g.landmass[p]!==o.component||!canTake(g,n.id,o.target,other)||!adjacent(g,n.id,p))continue;
-  const defender=other>=0?g.nations[other]:null,cost=other<0?8:(g.o.rebuild?(o.tactic==='careful'?.78:o.tactic==='push'?1.25:1)*(o.composition==='archers'?.93:o.composition==='infantry'?1.03:1):1)*clamp(21+(defender.force/Math.max(1,defender.area))*1.55+defender.stats.fort*.85,21,85),cash=other<0?0:1.55;
+  const defender=other>=0?g.nations[other]:null,cost=other<0?(g.o.rebuild?8+Math.min(3,Math.max(0,n.stats.pressure-1)*1.1):8):g.o.rebuild?disputeCost(g,n,o,defender,p):clamp(21+(defender.force/Math.max(1,defender.area))*1.55+defender.stats.fort*.85,21,85),cash=other<0?0:g.o.rebuild?1.4+cost*.026:1.55;
   if(o.budget<cost||n.force<cost){if(o.sustain&&o.target===-1){o.queue.splice(0,head-1);o.seen.add(p);o.wave.set(p,depth);o.waiting=true;o.waitReason='reserve';return true}return endOrder(g,n,o,'Asignación completada')}
   if(n.treasury<cash)return endOrder(g,n,o,'Tesoro insuficiente en la disputa');
   claim(g,n,o,p,cost,cash);made++;steps--;
@@ -343,7 +366,7 @@ function randomPosition(g,n,r,coastal=false){const front=currentFront(g,n),citie
  else{const x=clamp(Math.round(n.cx+(r()-.5)*Math.sqrt(n.area)*2),0,g.w-1),y=clamp(Math.round(n.cy+(r()-.5)*Math.sqrt(n.area)*2),0,g.h-1);p=y*g.w+x}
  if(g.owner[p]===n.id&&(!coastal||coast(g,p))&&!nearBuilding(g,p))return p}return -1}
 function development(g,n,r,hard){const s=n.stats,c=n.counts,area=n.area,personality=n.personality,preferences=[],targetTowns=Math.max(1,Math.min(40,Math.floor(Math.sqrt(area)/32))),physicalTowns=Math.max(0,n.cityList.length-1);const add=(type,score)=>{if((!g.o.rebuild||!['road','rail'].includes(type))&&n.era>=BUILDINGS[type].era&&score>0)preferences.push({type,score:score+r()*3})};
- add('admin',s.pressure>.85?20+s.pressure*24:((c.admin||0)<1?12:0));add('farm',s.foodRatio<1.10?35+(1.1-s.foodRatio)*70:0);add('city',physicalTowns<targetTowns?27:(c.city||0)<targetTowns*2?17:0);add('market',(c.market||0)<2+Math.sqrt(area)/24?20+(personality==='Mercantil'?12:0):0);add('port',!(c.port||0)?23:((c.port||0)<Math.sqrt(area)/65?12:0));add('academy',(c.academy||0)<Math.max(1,Math.sqrt(area)/50)&&n.era<6?21:0);add('hospital',n.stability<83&&(c.hospital||0)<Math.sqrt(area)/22?27:(!(c.hospital||0)&&area>1200?18:0));add('power',s.energyNeed>0&&s.energyRatio<1.15?44:0);add('factory',s.energyRatio>=.95&&(c.factory||0)<Math.max(1,Math.sqrt(area)/36)?14+(personality==='Industrial'?14:0):0);add('road',s.pressure>.65&&(c.road||0)<Math.sqrt(area)/30?14:0);add('granary',s.foodRatio<1.2&&(c.granary||0)<2?15:0);add('mine',g.o.complexity==='Experta'&&n.resources.ore<100?25:0);add('research',n.era===6&&(c.research||0)<Math.sqrt(area)/70?18:0);add('airport',n.era>=5&&s.energyRatio>=1.15&&(c.airport||0)<Math.sqrt(area)/90?16:0);
+ add('fort',g.o.rebuild&&n.threatUntil>g.time?36:0);add('admin',s.pressure>.85?20+s.pressure*24:((c.admin||0)<1?12:0));add('farm',s.foodRatio<1.10?35+(1.1-s.foodRatio)*70:0);add('city',physicalTowns<targetTowns?27:(c.city||0)<targetTowns*2?17:0);add('market',(c.market||0)<2+Math.sqrt(area)/24?20+(personality==='Mercantil'?12:0):0);add('port',!(c.port||0)?23:((c.port||0)<Math.sqrt(area)/65?12:0));add('academy',(c.academy||0)<Math.max(1,Math.sqrt(area)/50)&&n.era<6?21:0);add('hospital',n.stability<83&&(c.hospital||0)<Math.sqrt(area)/22?27:(!(c.hospital||0)&&area>1200?18:0));add('power',s.energyNeed>0&&s.energyRatio<1.15?44:0);add('factory',s.energyRatio>=.95&&(c.factory||0)<Math.max(1,Math.sqrt(area)/36)?14+(personality==='Industrial'?14:0):0);add('road',s.pressure>.65&&(c.road||0)<Math.sqrt(area)/30?14:0);add('granary',s.foodRatio<1.2&&(c.granary||0)<2?15:0);add('mine',g.o.complexity==='Experta'&&n.resources.ore<100?25:0);add('research',n.era===6&&(c.research||0)<Math.sqrt(area)/70?18:0);add('airport',n.era>=5&&s.energyRatio>=1.15&&(c.airport||0)<Math.sqrt(area)/90?16:0);
  const reserve=Math.max(180,s.cost*3);if(n.treasury<reserve)return;
  if(g.o.rebuild&&n.cityList.length>=2&&r()<.16){const a=n.cityList[0],b=n.cityList[1+Math.floor(r()*(n.cityList.length-1))],type=n.era>=4&&r()<.3?'rail':'road';if(buildRoute(g,n.id,type,a.pos,b.pos).ok)return}
  // A manageable project with actual budget and prerequisites; no AI-only resources.
@@ -370,6 +393,15 @@ function bot(g,n,r){
  for(let t=0;t<Math.min(front.length,60);t++){const i=front[Math.floor(r()*front.length)];for(const j of neighbors(g,i)){const a=g.owner[j];if(a< -1||a===n.id)continue;if(a===-1){const score=r()*20;if(score>bestScore){neutral=j;bestScore=score}}else if(!borders.has(a))borders.set(a,j)}}
  if(g.o.diplomacy&&g.time>=n.nextDip){n.nextDip=g.time+15+r()*30;const candidates=[...borders.keys()].sort((a,b)=>relation(g,n.id,b)-relation(g,n.id,a));let other=candidates[0];if(other===undefined&&g.time>60){const living=g.nations.filter(m=>m.id!==n.id&&m.alive&&m.area);other=living[Math.floor(r()*living.length)]?.id}
  if(other!==undefined){const rel=relation(g,n.id,other),p=treaty(g,n.id,other),m=g.nations[other],rival=m.area>n.area*1.35||m.force>n.force*1.45;let action='';if(rel<60&&n.treasury>Math.max(900,s.cost*8)&&r()<.45)action='gift';else if(rel>=58&&!p?.peace&&rival&&borders.has(other))action='peace';else if(rel>=50&&!p?.trade)action='trade';else if(n.treasury<350&&rel>=60&&other!==0)action='borrow';if(action==='gift'||action==='borrow')diplomacy(g,n.id,other,action,300);else if(action){if(other===0&&n.id!==0)offerTreaty(g,n,action);else diplomacy(g,n.id,other,action)}}}
+ if(g.o.rebuild&&n.threatUntil>g.time&&n.lastAttacker>=0&&g.nations[n.lastAttacker]?.alive){
+  const attacker=n.lastAttacker,enemy=g.nations[attacker],p=n.threatPos;
+  if(n.force<s.cap*.5&&n.treasury>Math.max(300,s.cost*5)&&(n.recruitUntil??0)<=g.time)recruit(g,n.id);
+  if(!n.orders.some(o=>o.target===attacker)&&n.force>Math.max(1200,s.cap*.26)&&n.treasury>Math.max(180,s.cost*2)&&s.pressure<2.8&&n.stability>43){
+   const q=g.owner[p]===attacker&&g.landmass[p]===g.landmass[n.capital]?p:borders.get(attacker);
+   if(q!==undefined){for(const o of n.orders.filter(o=>o.target<0&&o.kind!=='voyage'))stopOrder(g,n.id,o.id);
+    const r=issueOrder(g,n.id,q,clamp(.32+hard*.1,.28,.53));if(r.ok){r.order.tactic=enemy.force>n.force?'careful':'balanced';return}}
+  }
+ }
  if(n.orders.length||available(n)<s.cap*.20||s.pressure>(g.o.rebuild?2.4:1.55)||n.stability<48)return;
  const personality=n.personality,share=clamp(.24+r()*.24*hard+(personality==='Expansionista'?.07:personality==='Mercantil'?-.06:0),.18,.6),initiative=clamp((personality==='Expansionista'? .93:personality==='Mercantil'?.65:.83)*hard,0,.95);
  if(neutral>=0){if(r()<initiative)issueOrder(g,n.id,neutral,share);return}
@@ -386,8 +418,8 @@ export function tick(g,dt=.2){
   scan(g);
   g.proposals=(g.proposals||[]).filter(p=>p.expires>g.time&&g.nations[p.from]?.alive);for(const p of g.pacts)if(p.trade&&g.nations[p.a]?.alive&&g.nations[p.b]?.alive){const a=g.nations[p.a],b=g.nations[p.b];if(!a.orders.some(o=>o.target===b.id)&&!b.orders.some(o=>o.target===a.id))setRel(g,p.a,p.b,Math.max(relation(g,p.a,p.b),Math.min(85,relation(g,p.a,p.b)+.022)))}
   for(const n of g.nations){if(!n.alive||!n.area)continue;const s=n.stats;
-   const stress=clamp(s.pressure-.90,0,3.8),foodStress=clamp(1-s.foodRatio,0,1)*clamp(1-n.resources.food/Math.max(1,s.foodNeed*8),0,1),target=clamp(86+(n.integration-75)*.20+(n.investment-20)*.32+n.autonomy*.16-(n.tax-22)*.75-stress*16-foodStress*26+Math.min(10,Math.sqrt(s.hospital)*1.5)+reformLevel(n,'welfare')*1.5-energyStressFor(s)*5-(n.austerity?12:0),12,100);
-   n.stability=clamp(n.stability+(target-n.stability)*.025,0,100);n.demography=clamp((n.demography??1)+(g.o.rebuild?.00012:.00085)*(clamp(s.foodRatio,.25,1.3)-.82+(n.stability-65)*.012+s.hospital*.045),.6,1.8);n.integration=clamp(n.integration+(.16+n.investment*.009+n.autonomy*.005-stress*.095),0,100);fragment(g,n,r);
+   const stress=clamp(s.pressure-.90,0,3.8),foodStress=clamp(1-s.foodRatio,0,1)*clamp(1-n.resources.food/Math.max(1,s.foodNeed*8),0,1),target=clamp(86+(n.integration-75)*.20+(n.investment-20)*.32+n.autonomy*.16-(n.tax-22)*.75-stress*(g.o.rebuild?18:16)-foodStress*26+Math.min(10,Math.sqrt(s.hospital)*1.5)+reformLevel(n,'welfare')*1.5-energyStressFor(s)*5-(n.austerity?12:0),12,100);
+   n.stability=clamp(n.stability+(target-n.stability)*.025,0,100);n.demography=clamp((n.demography??1)+(g.o.rebuild?.00012:.00085)*(clamp(s.foodRatio,.25,1.3)-.82+(n.stability-65)*.012+s.hospital*.045),.6,1.8);n.integration=clamp(n.integration+(.16+n.investment*.009+n.autonomy*.005-stress*(g.o.rebuild?.19:.095)),0,100);fragment(g,n,r);
   }
   g.lastScan=g.time;
  }
