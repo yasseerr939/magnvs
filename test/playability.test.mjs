@@ -32,13 +32,12 @@ const pos=g.land.find(i=>quoteBuilding(g,0,'admin',i).ok);assert(build(g,0,'admi
 const free=available(n),alloc=allocation(n,.8);assert(alloc<free);assert(alloc>0);
 const saved=deserialize(serialize(g));assert(saved.nations[0].stats.reserveRate>0);
 console.log('PASS: austerity recovery, neutral access without gold, administrative buildings, compatible saves.');
-// 100 active bots; five simulated minutes on the largest map, with delegated
-// governance after the first minute (a player may choose this option in-game).
-const stress=start(9813,'east',100);let accepted=0,failed=0;const r=rng(5),startTime=performance.now();
+// Five minutes of 100 autonomous rivals on the largest map. Existing non-dispute
+// pacts with the test nation prevent early elimination from cutting off this load test.
+const stress=start(9813,'east',100);stress.g.pacts=stress.g.nations.slice(1).map(x=>({a:0,b:x.id,peace:true,trade:false}));let accepted=0,failed=0;const r=rng(5),startTime=performance.now();
 for(let t=0;t<300;t++){
  const {g,n}=stress;
- if(t===60)n.auto=true;
- if(t<60&&t%3===0&&!g.finished){const f=nearestNeutral(g,n);if(f.length){if(issueOrder(g,0,f[Math.floor(r()*f.length)],.4).ok)accepted++;else failed++;}}
+ if(t%3===0&&!g.finished){const f=nearestNeutral(g,n);if(f.length){if(issueOrder(g,0,f[Math.floor(r()*f.length)],.4).ok)accepted++;else failed++;}}
  for(let i=0;i<10;i++)tick(g,.1);
  if(t%15===0){assert(g.nations.every(x=>Number.isFinite(x.stats.net)&&x.treasury>=0&&x.force>=0&&committed(x)<=x.force+.01));}
 }

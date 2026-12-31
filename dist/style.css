@@ -167,3 +167,4 @@ dialog{background:#19292dF5;color:var(--ink);border:1px solid #a6b293a0;border-r
 @media(max-width:1060px){.commit{width:253px;min-width:253px}.reserve-info #reserve-recovery{display:none}}
 @media(max-width:760px){.commit{width:clamp(99px,33vw,195px);min-width:0}.reserve-info #reserve-recovery{display:none}.order-note{font-size:.66rem;padding:4px 6px}.reserve-info>span{gap:0}}
 @media(max-width:360px){.commit{width:86px}.commit .reserve-info{font-size:.55rem}}
+.order-note.incoming{color:#ffd4b9;border-color:#e6a180a0}
