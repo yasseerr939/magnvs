@@ -1,5 +1,6 @@
 import {MAPS} from './maps.js';
-import {ERAS} from './engine.js?v=campaign-4';
+import {importCampaign} from './save-transfer.js?v=campaign-5';
+import {ERAS} from './engine.js?v=campaign-5';
 const $=id=>document.getElementById(id);
 const keys=['med','world','europe','iberia','maghreb','isles','blacksea','baltic','arabia','east','africa','asia','northamerica','southamerica','oceania'];
 const colors=['#729e78','#bd8b58','#789fbd','#b16c6c','#a28abf','#b4ae70','#6ba5a0'];
@@ -11,3 +12,5 @@ for(const value of colors){const b=document.createElement('button');b.type='butt
 ERAS.forEach((v,i)=>$('era').add(new Option(v,i)));
 try{if(localStorage.getItem('magnvs-campaign-save')){$('resume').hidden=false;$('resume-main').hidden=false}}catch{}
 $('new').onsubmit=e=>{e.preventDefault();const o={map,color,rebuild:true};for(const k of ['name','title','ruler','difficulty','duration','complexity','victory'])o[k]=$(k).value;for(const k of ['bots','era'])o[k]=Number($(k).value);for(const k of ['technology','succession','unrest','crises'])o[k]=$(k).checked;sessionStorage.setItem('magnvs-campaign-options',JSON.stringify(o));location.href='play.html'};
+
+const importer=document.getElementById('import-save');if(importer){const file=document.createElement('input');file.type='file';file.accept='.json,application/json';file.hidden=true;document.body.append(file);importer.onclick=()=>file.click();importCampaign(file,msg=>{document.getElementById('import-error').textContent=msg})}
