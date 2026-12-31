@@ -19,6 +19,18 @@ for(const [map,seed] of [['med',9813],['europe',821],['world',421]]){
  assert(n.area>old*6);assert(n.stats.cap<n.pop*.116);
  console.log(map,'120s: accepted',accepted,'after 45s',after45,'area',n.area,'treasury',Math.round(n.treasury));
 }
+// A single directional order on unobstructed land must stay connected and compact.
+{
+ const g=createGame({map:'med',bots:4,seed:123,crises:false}),n=g.nations[0];
+ for(const m of g.nations.slice(1))m.next=Infinity;
+ const p=g.land.find(i=>i%g.w>120&&i%g.w<550&&Math.floor(i/g.w)>150&&Math.floor(i/g.w)<g.h-30&&[-25,0,25].every(dx=>[-25,0,25].every(dy=>g.owner[i+dx+dy*g.w]===-1)));
+ assert(begin(g,p));assert(issueOrder(g,0,p+25,.7).ok);for(let i=0;i<100;i++)tick(g,.1);scan(g);
+ const connected=new Set([p]),queue=[p];while(queue.length){const i=queue.pop();for(const j of neighbors(g,i))if(g.owner[j]===0&&!connected.has(j)){connected.add(j);queue.push(j)}}
+ assert.equal(connected.size,n.area);
+ const perimeter=[...connected].reduce((sum,i)=>sum+4-neighbors(g,i).filter(j=>g.owner[j]===0).length,0);
+ assert(perimeter*perimeter/(4*Math.PI*n.area)<2,'Territory is too elongated');
+ console.log('PASS: compact connected directional expansion.');
+}
 // Intentionally make the budget unsustainable: emergency savings must allow recovery,
 // while neutral orders remain possible, then infrastructure improves the situation.
 const {g,n}=start(71);for(const b of g.nations.slice(1))b.next=Infinity;

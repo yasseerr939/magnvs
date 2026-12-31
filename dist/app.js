@@ -1,7 +1,7 @@
 import {MAPS} from './maps.js';
-import {geometry,bounded,anchorZoom,focus,pinchCamera,dragCamera,crossedThreshold,wheelFactor,MIN_ZOOM,MAX_ZOOM} from './camera.js?v=0.4.0';
+import {geometry,bounded,anchorZoom,focus,pinchCamera,dragCamera,crossedThreshold,wheelFactor,MIN_ZOOM,MAX_ZOOM} from './camera.js?v=0.4.1';
 import {citiesGeography} from './geography.js';
-import {VERSION,ERAS,BUILDINGS,defaultOptions,createGame,begin,scan,tick,issueOrder,stopOrder,available,committed,allocation,balanceBudget,build,quoteBuilding,improve,rename,coast,relation,treaty,diplomacy,converse,market,serialize,deserialize,clamp,event} from './engine.js?v=0.4.0';
+import {VERSION,ERAS,BUILDINGS,defaultOptions,createGame,begin,scan,tick,issueOrder,stopOrder,available,committed,allocation,balanceBudget,build,quoteBuilding,improve,rename,coast,relation,treaty,diplomacy,converse,market,serialize,deserialize,clamp,event} from './engine.js?v=0.4.1';
 const wholeFmt=new Intl.NumberFormat('es-ES',{maximumFractionDigits:0}),shortFmt=new Intl.NumberFormat('es-ES',{notation:'compact',maximumFractionDigits:1});
 const $=id=>document.getElementById(id),fmt=n=>(Math.abs(n)>=10000?shortFmt:wholeFmt).format(n),signed=n=>(n<0?'−':'+')+fmt(Math.abs(n)),pct=n=>Math.round(n)+'%',clock=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(Math.floor(n%60)).padStart(2,'0');
 const esc=s=>String(s??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
@@ -25,11 +25,11 @@ function terrainBase(){bitmap.width=g.w;bitmap.height=g.h;base=new Uint8ClampedA
  for(let t=0;t<3;t++){let c=lush[t]*(1-dryness)+sand[t]*dryness;c=c*(1-polar)+snow[t]*polar;c=c*(1-high)+[205,195,175][t]*high;base[j+t]=c+nb*7+v-(coast?13:0)}
  }base[j+3]=255;
  }image=bctx.createImageData(g.w,g.h);lastPaint=-1;needsDraw=true;cameraTarget=null;paintMap()}
-function paintMap(){if(!base||base.length!==g.owner.length*4)return;const data=image.data,colors=g.nations.map(n=>rgb(n.color));data.set(base);for(let k=0;k<g.land.length;k++){const i=g.land[k],a=g.owner[i];if(a<0)continue;let x=i%g.w,y=Math.floor(i/g.w),j=i*4,c=colors[a],blend=.72;
+function paintMap(){if(!base||base.length!==g.owner.length*4)return;const data=image.data,colors=g.nations.map(n=>rgb(n.color));data.set(base);for(let k=0;k<g.land.length;k++){const i=g.land[k],a=g.owner[i];if(a<0)continue;let x=i%g.w,y=Math.floor(i/g.w),j=i*4,c=colors[a],blend=a===0?.85:.72;
  if(layer==='Estabilidad')c=rgb(g.nations[a].stability>76?'#75aa70':g.nations[a].stability>50?'#bdad6a':'#b96c57');
  else if(layer==='Recursos'){let q=noise(x+500,y+200,30),v=noise(x-100,y+400,12);c=q>.65?[183,166,106]:v>.65?[139,145,152]:[91,148,104];blend=.65}
  const border=(x>0&&g.owner[i-1]!==a)||(x<g.w-1&&g.owner[i+1]!==a)||(y>0&&g.owner[i-g.w]!==a)||(y<g.h-1&&g.owner[i+g.w]!==a);
- for(let t=0;t<3;t++){let val=data[j+t]*(1-blend)+c[t]*blend;data[j+t]=border?(a===0?c[t]*.40+[145,139,112][t]:c[t]*.66+[12,17,14][t]):val}
+ for(let t=0;t<3;t++){let val=data[j+t]*(1-blend)+c[t]*blend;data[j+t]=border?(a===0?c[t]*.24+[180,165,117][t]:c[t]*.66+[12,17,14][t]):val}
  }
  bctx.putImageData(image,0,0);lastPaint=g.versionPaint}
 const sprites={},spriteURLs={};
@@ -65,7 +65,7 @@ function draw(now){if(!image||canvas.width<2)return;calcView();const {w,h,scale,
  const used=[];const visible=g.nations.filter(n=>n.alive&&n.area>0).sort((a,b)=>a.id===0?-1:b.id===0?1:b.area-a.area);
  const onScreenBuildings=g.started?g.buildings.filter(b=>g.owner[b.pos]>=0).map(b=>{const [x,y]=px(b.pos);return {x,y}}).filter(b=>b.x>=-30&&b.x<=w+30&&b.y>=-30&&b.y<=h+30):[];
  for(const n of visible){let p=Math.round(n.cy)*g.w+Math.round(n.cx);if(g.owner[p]!==n.id)p=n.capital;if(p<0)continue;const [sx,sy]=px(p);if(sx<10||sy<45||sx>w-10||sy>h-50)continue;
- const diam=Math.sqrt(n.area)*scale,size=clamp(diam/(Math.max(5,n.name.length*.58)),n.id===0?13:10,38);
+ const diam=Math.sqrt(n.area)*scale,size=clamp(diam/(Math.max(5,n.name.length*.58)),n.id===0?14:10,40);
  if(!g.started||n.id!==0&&diam<19&&zoom<1.6)continue;
  const label=n.id!==0&&n.name.length>21&&diam<100?n.name.slice(0,19)+'…':n.name,showReserve=n.id===0||diam>40,reserveSize=clamp(size*.65,10,19);
  ctx.font=font(size,n.id===0?'800':'700');const lw=ctx.measureText(label).width+14,lh=size+(showReserve?reserveSize+5:5),half=buildingSize()/2;

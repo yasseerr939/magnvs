@@ -106,11 +106,11 @@ function frontier(g,n,target,pos,limit=220){
  return out.slice(0,limit);
 }
 function aim(g,o,anchor){
- o.anchor=anchor;const [ax,ay]=xy(g,anchor),[tx,ty]=xy(g,o.pos),dx=tx-ax,dy=ty-ay,d=Math.hypot(dx,dy),reach=clamp(Math.sqrt(o.budget/8)*.72,5,34);
+ o.anchor=anchor;const [ax,ay]=xy(g,anchor),[tx,ty]=xy(g,o.pos),dx=tx-ax,dy=ty-ay,d=Math.hypot(dx,dy),reach=clamp(Math.sqrt(o.budget/8)*.30,2,18);
  o.cx=ax+dx*Math.min(1,reach/Math.max(1,d));o.cy=ay+dy*Math.min(1,reach/Math.max(1,d));
 }
 function priority(g,n,o,p){const x=p%g.w,y=Math.floor(p/g.w);let support=0;if(x&&g.owner[p-1]===n.id)support++;if(x<g.w-1&&g.owner[p+1]===n.id)support++;if(y&&g.owner[p-g.w]===n.id)support++;if(y<g.h-1&&g.owner[p+g.w]===n.id)support++;
- return (x-o.cx)**2+(y-o.cy)**2+distance(g,o.anchor,p)*.25-support*11;
+ return (x-o.cx)**2+(y-o.cy)**2+distance(g,o.anchor,p)*.50-support*20;
 }
 function sortQueue(g,n,o){const scored=o.queue.map(p=>[p,priority(g,n,o,p)]);scored.sort((a,b)=>a[1]-b[1]||a[0]-b[0]);o.queue=scored.map(a=>a[0])}
 function trimAllocations(n){
