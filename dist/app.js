@@ -59,7 +59,7 @@ function sprite(type){if(sprites[type])return sprites[type];const c=document.cre
  else if(type==='market'||type==='granary'){r(6,8,12,3,G);r(7,11,10,7,I);r(8,12,2,6,D);r(12,12,3,6,D);r(6,6,12,2,I)}
  else if(type==='admin'||type==='academy'||type==='research'){r(6,7,12,2,G);r(8,6,8,1,G);r(10,5,4,1,G);for(let x=7;x<18;x+=4)r(x,10,2,6,I);r(6,17,12,2,I)}
  else if(type==='fort'){r(6,8,12,10,I);for(let x=6;x<19;x+=4)r(x,6,2,3,I);r(10,12,4,6,D)}
- else if(type==='hospital'){r(10,6,4,12,I);r(6,10,12,4,I)}
+ else if(type==='hospital'){r(5,5,14,14,I);r(8,12,2,4,I);r(10,10,2,6,I);r(12,13,4,3,I)}
  else if(type==='mine'){r(6,15,12,3,I);r(8,12,8,3,G);r(10,9,4,3,G);r(11,6,2,3,G)}
  else if(type==='road'||type==='rail'){r(6,9,12,2,I);r(6,14,12,2,I);if(type==='rail')for(let x=7;x<18;x+=4)r(x,8,1,9,G)}
  else if(type==='factory'||type==='power'){r(6,12,12,6,I);r(7,9,4,4,G);r(14,6,3,6,G);r(8,14,2,2,D);r(13,14,2,2,D)}
