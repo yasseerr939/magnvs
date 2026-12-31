@@ -1,9 +1,11 @@
 import {MAPS} from './maps.js';
-import * as E from './engine.js';
+import * as E from './engine.js?v=campaign-3';
 import {geometry,anchorZoom,focus,bounded,dragCamera,pinchCamera,wheelFactor,crossedThreshold} from './camera.js';
-import {Cartography,buildingIcon} from './campaign-render.js';
+import {Cartography,buildingIcon} from './campaign-render.js?v=campaign-3';
 import {icon} from './icons.js';
 const $=id=>document.getElementById(id), canvas=$('map'), body=$('context-body');
+// Allow a cached older HTML shell to load this version safely.
+let watchButton=$('watch');if(!watchButton){watchButton=document.createElement('button');watchButton.id='watch';watchButton.textContent='Ver batalla';watchButton.hidden=true;$('stop').before(watchButton)}
 const KEY='magnvs-campaign-save', params=new URLSearchParams(location.search);
 let game, options={};try{options=JSON.parse(sessionStorage.getItem('magnvs-campaign-options')||'{}')}catch{}
 if(params.has('resume'))try{const saved=localStorage.getItem(KEY);if(saved)game=E.deserialize(saved)}catch{}
