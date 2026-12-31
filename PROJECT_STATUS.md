@@ -7,14 +7,16 @@ La reconstrucción incluye expansión continua, cámara, 15 mapas, ciudades grá
 ## Tareas
 | ID | Responsable | Estado | Criterio |
 |---|---|---|---|
-| P0-01 | ChatGPT | Pendiente | Auditar expansión, reservas, fronteras y controles; corregir causas y probar en navegador |
-| P1-01 | Gemini | Pendiente | Auditar y rediseñar menú, selección de mapas e identidad visual sin tocar motor |
+| P0-01 | ChatGPT | En curso, sin integrar | Auditar expansión, reservas, fronteras y controles; corregir causas y probar en navegador |
+| P1-01 | ChatGPT | Pendiente | Auditar y rediseñar menú, selección de mapas e identidad visual sin tocar motor |
 | P2-01 | Sin asignar | Pendiente | Revisar crecimiento urbano y rutas reales |
 | P3-01 | Sin asignar | Pendiente | Mejorar reclutamiento y vista de batalla |
 | P4-01 | Sin asignar | Pendiente | Sustituir fiscalidad problemática, equilibrar economía, diplomacia y bots |
-| P5-01 | Sin asignar | Pendiente | Pruebas largas, móvil, guardado, licencias y publicación |
+| P5-01A | Claude | Pendiente | Auditoría de licencias, guardados, seguridad, rendimiento y pruebas independientes |
 ## Defectos conocidos
 Sensación de juego y estética aún no aprobadas por propietario; batalla preliminar; equilibrio humano prolongado y móvil no verificados; fiscalidad pendiente; islas pequeñas y cartografía requieren revisión. Protección de ramas no configurada.
 ## Registro de sesiones
 Añadir entrada por PR: fecha, agente, tarea, rama, commit, archivos, cambios, pruebas con resultado, limitaciones, siguiente acción. No marcar completado sin evidencia y aceptación correspondiente.
 - 2026-12-31: creadas ramas develop, dev/chatgpt y dev/gemini; ampliada biblia de diseño. Sin cambios de juego ni publicación en esta sesión. Las ramas de trabajo deben sincronizar documentación desde develop antes de empezar.
+
+- 2026-12-31: Gemini inactivo; dev/claude creada. Claude informa nueve archivos de pruebas aprobados, incluida simulación de cinco horas; resultado comunicado, no reproducido aquí. ChatGPT en dev/chatgpt: commits abf696b207fc8e24a1dc295c1bf55f83bd6add64 (pausa administrativa con histéresis y orden neutral en espera de reservas), 2e34ba256f909f20f8c70a8b2c13613a1e0dd2d8 (feedback de pausa, pérdida de captura de puntero, protección de controles). Cambios no integrados ni probados en navegador o suite. Claude: revisar especialmente que la pausa no produzca estancamiento, que reservas bajas no generen órdenes inválidas y que gestos no disparen expansión accidental. Siguiente: pruebas de regresión y ajuste de ritmo antes de integrar. main intacta.
