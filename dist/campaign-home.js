@@ -1,5 +1,5 @@
 import {MAPS} from './maps.js';
-import {ERAS} from './engine.js';
+import {ERAS} from './engine.js?v=campaign-4';
 const $=id=>document.getElementById(id);
 const keys=['med','world','europe','iberia','maghreb','isles','blacksea','baltic','arabia','east','africa','asia','northamerica','southamerica','oceania'];
 const colors=['#729e78','#bd8b58','#789fbd','#b16c6c','#a28abf','#b4ae70','#6ba5a0'];
