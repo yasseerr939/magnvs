@@ -30,3 +30,11 @@ Prototype: balance, economic detail and bots need extended human playtesting. No
 - Array-based engine, geography, all existing rules, and v2 saves preserved. No new economic balance changes in this iteration.
 - Cloudflare Pages: branch `main`, no build command, output directory `dist`.
 - Tests: `node test/camera.test.mjs`, `node test/engine.test.mjs`.
+
+## Alpha 0.4 — sustainable expansion
+- Rebalanced linear revenue, administration, staple food production and maintenance; an emergency service reduction automatically restores a depleted treasury at reduced effectiveness.
+- Neutral expansion uses limited reserves rather than directly spending treasury; disputes still need gold. The reserve slider now shows the actual allocation, respects a protected reserve, and recovers at a rate influenced by stability and development.
+- Directional, compact territorial growth with local infill; parallel advances share one capped rate, and recent cells show a subtle frontier highlight. Completion/cancellation reasons are visible without opening a panel.
+- Lowered visual noise, added contextual budget recovery and displayed the reserve recovery rate. Existing v2 saves and maps are retained.
+- Bots use the same constraints, prioritize administrative capacity and food, and consider liquidity and relations before disputes.
+- Regression suite: `node test/playability.test.mjs` (zero treasury, repeated expansion past 45 seconds on three maps, austerity, administration, reserve accounting and a 100-bot stress simulation).
