@@ -78,3 +78,9 @@ Prototype: balance, economic detail and bots need extended human playtesting. No
 - Enlarged maps use a wider founding footprint and quicker early reserve recovery and neutral expansion for both sides, with the early bonus diminishing as territory grows. The previous save format remains unchanged.
 - Redesigned homepage, interactive geographic atlas and documentation use Cormorant Garamond (SIL OFL, license in dist/assets), paper, ink and red clay; the game keeps its practical map-first layout.
 - Regression: `node test/alpha09.test.mjs` checks redirect, reserve conservation, pause, persistence and construction-triggered resumption.
+
+### 0.9.1 — dark atlas and progression
+
+- Ink-blue dark homepage and game palette, no light page background. Founding camera shows more surrounding geography.
+- On enlarged maps, urban development progresses with simulation time and depends on stability, food and investment; mature cities provide population, tax and administrative benefits. Upgrades add fresh capacity that matures over time.
+- Roads, rail, granaries and supply-specialized cities improve reserve recovery with diminishing returns; upgraded ports shorten voyage duration. Initial government capacity allows room for expansion before infrastructure is necessary. Bots share those rules.

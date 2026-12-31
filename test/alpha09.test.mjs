@@ -26,3 +26,12 @@ for(let i=0;r.stats.pressure>1.25&&i<8;i++){const pos=restored.land.find(p=>rest
 assert(r.stats.pressure<=1.25);for(let i=0;i<40;i++)tick(restored,.1);
 assert(r.area>blockedArea,'construction reactivates existing order');assert(r.orders.some(o=>o.id===id));stopOrder(restored,0,id);assert.equal(r.orders.length,0);
 console.log('PASS: redirect without double allocation, continuous growth, administrative pause, save/reload and resumption after actual construction.');
+// The urban and logistics progression is earned in play; idle scans never add maturity.
+r.treasury=100000;r.resources.wood=r.resources.ore=100000;
+function place(type){const p=restored.land.find(i=>restored.owner[i]===0&&quoteBuilding(restored,0,type,i).ok);assert(p!==undefined);const q=build(restored,0,type,p);assert(q.ok,q.why);return q.building}
+const city=place('city'),developed=city.development,logistics=r.stats.logistics;
+place('road');place('granary');assert(r.stats.logistics>logistics);
+for(let i=0;i<30;i++)scan(restored);assert.equal(city.development,developed,'UI scans are not time progression');
+for(let i=0;i<300;i++)tick(restored,.2);assert(city.development>developed&&city.development<=100,'city grows with simulation time');
+const roundTrip=deserialize(serialize(restored));assert.equal(roundTrip.buildings.find(b=>b.id===city.id).development,city.development);
+console.log('PASS: new city maturity, logistics development and save continuity.');
