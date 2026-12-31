@@ -227,7 +227,7 @@ export function quoteOrder(g,id,pos,share=.4,detail=true,settings={}){
  const n=g.nations[id];if(!g.started||g.finished||!n?.alive||!isLand(g,pos))return {ok:false,why:'Selecciona terreno.'};
  const target=g.owner[pos];if(target===id)return {ok:false,why:'Es tu territorio.'};if(target>=0&&treaty(g,id,target)?.peace)return {ok:false,why:'Hay un pacto de no disputa.'};
  const component=g.landmass[pos],redirect=id===0&&target===-1&&settings.sustain&&settings.redirect!==false?n.orders.find(o=>o.kind!=='voyage'&&o.sustain&&o.target===-1&&o.component===component):null,budget=redirect?0:allocation(n,share);
- if(!redirect&&budget<24)return {ok:false,why:'Reserva insuficiente. Se recupera a '+Math.round(n.stats.reserveRate||0)+'/s.'};
+ if(!redirect&&budget<24&&!(id===0&&target===-1&&settings.sustain))return {ok:false,why:'Reserva insuficiente. Se recupera a '+Math.round(n.stats.reserveRate||0)+'/s.'};
  if(target>=0&&n.treasury<20)return {ok:false,why:'Tesoro insuficiente para disputar territorio. El avance neutral sigue disponible.'};
  const existing=redirect||n.orders.find(o=>o.kind!=='voyage'&&o.target===target&&o.component===component&&distance(g,o.pos,pos)<Math.pow(g.o.scale===3?32:15,2));
  if(!existing&&n.orders.length>=(id===0?4:2))return {ok:false,why:'Límite de órdenes simultáneas. Cancela una o deja que termine.'};
@@ -292,7 +292,7 @@ function pulse(g,n,o,dt,weight){
  // The optional continuous setting only extends peaceful neutral claims.
  // No automatic disputes or new landmass connections; pause at administrative overload.
  if(o.sustain&&o.target===-1){
-  if(!g.o.rebuild&&g.o.scale===3&&(n.stats.pressure>1.45||(o.waitReason==='administration'&&n.stats.pressure>1.25))){
+  if((g.o.rebuild||g.o.scale===3)&&(n.stats.pressure>1.45||(o.waitReason==='administration'&&n.stats.pressure>1.25))){
    o.budget=0;o.waiting=true;o.waitReason='administration';o.progress=0;return true;
   }
   o.waitReason=null;o.waiting=false;
