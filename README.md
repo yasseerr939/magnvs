@@ -47,3 +47,12 @@ Prototype: balance, economic detail and bots need extended human playtesting. No
 - Cartographic symbols, simplified management panels, responsive action controls, separate landing page and dedicated guide, FAQ, privacy, disclaimer and credits.
 - `node test/world.test.mjs`: enlarged grid, Corsica, timed voyage and its saved state, pacts, legacy save, connected broad frontier, 100-rival enlarged-map load test.
 - `dist/index.html` is the public start page; `dist/play.html` is the game. Existing localStorage key is unchanged.
+
+## Alpha 0.6 — command interface, original identity and expanded atlas
+- Original MAGNVS emblem, copper/petrol/ivory identity, locally hosted open-source display and UI fonts with licenses. Home preview is rendered from a deterministic simulation, not third-party game artwork. Atlas links preselect a region.
+- Fifteen geographic boards. Nine additions are derived from the previously bundled Natural Earth 1:110m land masks; regional resampling increases gameplay cells, not detail of the underlying geographic data. Existing map IDs and dimensions are unchanged.
+- Single source of permanent shortcuts: E expand, N navigate, C construct, D diplomacy, G government, F economy, T technology, V continuous neutral claim, M minimap, L layer, R ranking, H capital, 0 whole map, P menu, Space pause, ? help, Escape cancel. Arrow keys move the view. Buildings 1–8 and Shift+1–8 always retain the same assignments. B remains a legacy alias.
+- Overview shows capital markers and readable nation labels; selected national borders, land and sea contrast improved. Choice, progress and keyboard assignments visible. Build menu shows locked structures and their eras.
+- Optional sustained neutral claims replenish only from available reserves, stop at administrative overload on enlarged maps, never initiate disputes or maritime connections, and are saved/cancelled like ordinary orders. Default off. Fast/extended campaign rhythms now also affect expansion rates.
+- Selective bitmap upload in dirty tiles, cached port and infrastructure links, a bounded grid cache, pre-rendered home preview. No external runtime dependencies or ads.
+- Tests: `node test/alpha06.test.mjs` validates shortcut separation and all 16 fixed building assignments; 15 map starts and saves; continuous order reserve accounting, save and cancel.

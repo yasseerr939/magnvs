@@ -35,7 +35,7 @@ function state(id,o,r){return {id,name:id?NAME[(id-1)%NAME.length]+(id>NAME.leng
 // retain their exact dimensions; geography derives from the existing public-domain raster.
 const grids=new Map();
 function makeGrid(map,scale){
- const key=map+':'+scale;if(grids.has(key))return grids.get(key);const m=MAPS[map],old=new Uint8Array(m.w*m.h);
+ const key=map+':'+scale;if(grids.has(key)){const cached=grids.get(key);grids.delete(key);grids.set(key,cached);return cached;}const m=MAPS[map],old=new Uint8Array(m.w*m.h);
  for(let i=0;i<m.runs.length;i+=2)old.fill(1,m.runs[i],m.runs[i]+m.runs[i+1]);
  const w=m.w*scale,h=m.h*scale,mask=new Uint8Array(w*h),coords=[];
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
@@ -47,7 +47,7 @@ function makeGrid(map,scale){
   const value=get(ix,iy)*(1-u)*(1-v)+get(ix+1,iy)*u*(1-v)+get(ix,iy+1)*(1-u)*v+get(ix+1,iy+1)*u*v;
   if(value>=.49||(x%scale===Math.floor(scale/2)&&y%scale===Math.floor(scale/2)&&old[Math.floor(y/scale)*m.w+Math.floor(x/scale)])){const i=y*w+x;mask[i]=1;coords.push(i)}
  }
- const grid={w,h,land:Int32Array.from(coords)};grids.set(key,grid);return grid;
+ const grid={w,h,land:Int32Array.from(coords)};grids.set(key,grid);while(grids.size>3)grids.delete(grids.keys().next().value);return grid;
 }
 function topology(g){
  const labels=new Int32Array(g.owner.length),queue=new Int32Array(g.land.length),coasts=[];let component=0;
@@ -152,7 +152,7 @@ function sortQueue(g,n,o){const scored=o.queue.map(p=>[p,priority(g,n,o,p)]);sco
 function trimAllocations(n){
  const total=committed(n),max=Math.max(0,n.force-protectedReserve(n));if(total>max&&total>0)for(const o of n.orders)o.budget*=max/total;
 }
-export function issueOrder(g,id,pos,share=.4){
+export function issueOrder(g,id,pos,share=.4,settings={}){
  const n=g.nations[id];if(!g.started||g.finished||!n?.alive||!isLand(g,pos))return {ok:false,why:'Selecciona terreno.'};
  const target=g.owner[pos];if(target===id)return {ok:false,why:'Es tu territorio.'};if(target>=0&&treaty(g,id,target)?.peace)return {ok:false,why:'Hay un pacto de no disputa.'};
  n.orders??=[];trimAllocations(n);
@@ -162,9 +162,9 @@ export function issueOrder(g,id,pos,share=.4){
  const component=g.landmass[pos],queue=frontier(g,n,target,pos);
  if(!queue.length)return {ok:false,why:'Sin frontera terrestre aquí. Usa Navegar para conectar una costa o isla.',sea:true};
  const existing=n.orders.find(o=>o.kind!=='voyage'&&o.target===target&&o.component===component&&distance(g,o.pos,pos)<Math.pow(g.o.scale===3?32:15,2));
- if(existing){existing.budget+=budget;existing.original+=budget;existing.pos=pos;existing.start=g.time;seedWave(g,n,existing,queue);return {ok:true,reinforced:true,order:existing}}
+ if(existing){existing.budget+=budget;existing.original+=budget;existing.pos=pos;existing.start=g.time;if(id===0&&target===-1&&settings.sustain!==undefined){existing.sustain=!!settings.sustain;existing.share=share}seedWave(g,n,existing,queue);return {ok:true,reinforced:true,order:existing}}
  if(n.orders.length>=(id===0?4:2))return {ok:false,why:'Cuatro avances simultáneos como máximo. Cancela uno o deja que termine.'};
- const o={id:g.nextOrder++,kind:'land',target,pos,budget,original:budget,recent:[],captured:0,progress:.9,start:g.time};
+ const o={id:g.nextOrder++,kind:'land',target,pos,budget,original:budget,recent:[],captured:0,progress:.9,start:g.time,sustain:id===0&&target===-1&&!!settings.sustain,share};
  seedWave(g,n,o,queue);n.orders.push(o);if(target>=0)setRel(g,id,target,relation(g,id,target)-10);
  return {ok:true,order:o}
 }
@@ -212,9 +212,15 @@ function pulse(g,n,o,dt,weight){
   seedWave(g,n,o,neighbors(g,o.pos).filter(p=>canTake(g,n.id,o.target,g.owner[p])));
   if(n.id===0)event(g,'Conexión marítima completada.','good');if(!o.queue.length)return endOrder(g,n,o,'Costa conectada');
  }
+ // The optional continuous setting only extends peaceful neutral claims.
+ // No automatic disputes or new landmass connections; pause at administrative overload.
+ if(o.sustain&&o.target===-1){
+  if(g.o.scale===3&&n.stats.pressure>1.45)return endOrder(g,n,o,'Avance continuo detenido · mejora la administración');
+  if(o.budget<64){const refill=allocation(n,o.share??.4);if(refill>=24){o.budget+=refill;o.original+=refill;o.waiting=false}else{o.waiting=true;return true}}
+ }
  if(!o.wave||o.anchor===undefined||!o.queue.length){seedWave(g,n,o,frontier(g,n,o.target,o.pos));if(!o.queue.length)return endOrder(g,n,o,'Frontera completada')}
  let rate=(g.o.scale===3?102:72)+Math.sqrt(n.area)*2;rate*=clamp(n.stability/75,.45,1.12)/(1+clamp(n.stats.pressure-1,0,4)*.32);
- if(o.target>=0)rate*=.55;
+ if(o.target>=0)rate*=.55;rate*=g.o.duration==='Rápida'?1.25:g.o.duration==='Extendida'?.78:1;
  o.progress+=dt*clamp(rate,22,g.o.scale===3?210:165)*weight;let steps=Math.floor(o.progress);o.progress-=steps;
  let made=0,attempt=0;
  if(steps>0)sortQueue(g,n,o);
@@ -222,15 +228,15 @@ function pulse(g,n,o,dt,weight){
   const p=o.queue.shift(),other=g.owner[p],depth=o.wave.get(p)??0;o.seen.delete(p);o.wave.delete(p);
   if(g.landmass[p]!==o.component||!canTake(g,n.id,o.target,other)||!adjacent(g,n.id,p))continue;
   const defender=other>=0?g.nations[other]:null,cost=other<0?8:clamp(21+(defender.force/Math.max(1,defender.area))*1.55+defender.stats.fort*.85,21,85),cash=other<0?0:1.55;
-  if(o.budget<cost||n.force<cost)return endOrder(g,n,o,'Asignación completada');
+  if(o.budget<cost||n.force<cost){if(o.sustain&&o.target===-1){o.queue.unshift(p);o.seen.add(p);o.wave.set(p,depth);o.waiting=true;return true}return endOrder(g,n,o,'Asignación completada')}
   if(n.treasury<cash)return endOrder(g,n,o,'Tesoro insuficiente en la disputa');
   claim(g,n,o,p,cost,cash);made++;steps--;
   for(const j of neighbors(g,p))if(canTake(g,n.id,o.target,g.owner[j])&&!o.seen.has(j)){o.seen.add(j);o.queue.push(j);o.wave.set(j,depth+1)}
   
  }
- if(o.budget<8)return endOrder(g,n,o,'Asignación completada');
- if(!o.queue.length)return endOrder(g,n,o,'Frontera completada');
- if(g.time-o.start>60)return endOrder(g,n,o,'Orden completada');
+ if(o.budget<8&&!o.sustain)return endOrder(g,n,o,'Asignación completada');
+ if(!o.queue.length){if(!o.sustain)return endOrder(g,n,o,'Frontera completada');seedWave(g,n,o,frontier(g,n,o.target,o.pos));if(!o.queue.length)return endOrder(g,n,o,'Frontera completada')}
+ if(!o.sustain&&g.time-o.start>60)return endOrder(g,n,o,'Orden completada');
  return true;
 }
 export function balanceBudget(g,id){const n=g.nations[id];n.tax=28;n.investment=15;n.research=10;n.autonomy=Math.max(n.autonomy,40);scan(g);return n.stats.net}

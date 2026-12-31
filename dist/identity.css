@@ -1,0 +1,4 @@
+@font-face{font-family:MagnvsUI;src:url('assets/plex.woff') format('woff');font-weight:400 500;font-style:normal;font-display:swap}
+@font-face{font-family:MagnvsUI;src:url('assets/plex-bold.woff') format('woff');font-weight:600 900;font-style:normal;font-display:swap}
+@font-face{font-family:MagnvsDisplay;src:url('assets/barlow-title.woff') format('woff');font-weight:600 900;font-style:normal;font-display:swap}
+:root{--surface:#101e21;--panel-strong:#172a2c;--panel-soft:#213638;--copper:#e4ab75;--ivory:#f6ead7;--faint:#b5c5bd;--linework:#3e5754;--sea:#315c60;--land:#c5c6a9;--display:MagnvsDisplay,'Arial Narrow',sans-serif;--ui:MagnvsUI,system-ui,sans-serif}
